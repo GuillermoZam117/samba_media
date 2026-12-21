@@ -1,0 +1,182 @@
+# Samba Media
+
+Plataforma multi-tenant para administrar pantallas/dispositivos de negocio (signage,
+menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
+
+> **Regla de entrega obligatoria (Sprint Gate):** ningún sprint se cierra, acepta ni pasa
+> al siguiente hasta que el Sprint Gate esté aprobado por Product Owner, Tech Lead y QA con
+> todos sus artefactos (backlog, sprint plan, user stories, tasks, DoR, DoD, set
+> smoke/unit/integration/e2e ejecutado con evidencia y UAT firmada). Ver
+> [`AGENTS.md`](AGENTS.md), [`docs/delivery/README.md`](docs/delivery/README.md) y
+> [`docs/delivery/SPRINT_GATE_CHECKLIST.md`](docs/delivery/SPRINT_GATE_CHECKLIST.md).
+
+## Estado actual
+
+- **Sprint S0 (Fundación, contratos y CI):** implementación técnica completada y evidencia
+  de pruebas registrada; historias en estado máximo `UAT`, **ninguna `Done`**, gate
+  **RECHAZADO** pendiente de code review, DoR/DoD firmadas, UAT y aprobaciones humanas.
+  Ver [`docs/delivery/sprints/sprint-00-gate.md`](docs/delivery/sprints/sprint-00-gate.md)
+  y [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md).
+- **Sprints S1–S8:** planificados en el backlog, **no iniciados** y bloqueados por el gate
+  de S0.
+- **Implementado en este repo (S0):** API Go (`cmd/api`), migraciones PostgreSQL con RLS
+  (`db/migrations`), auth/RBAC con memberships, contratos OpenAPI 3.1 + cliente tipado,
+  seed determinista de desarrollo, Compose local, scripts y CI.
+- **Pendiente (sprints posteriores):** agente OS (`agent/`), consola admin (`admin/`) y
+  player web (`player/`) — solo placeholders en este momento.
+
+## Estructura del repositorio
+
+```text
+.
+├── AGENTS.md                  # Reglas del repo (Sprint Gate obligatorio)
+├── cmd/
+│   ├── api/                   # Servidor HTTP de la API
+│   ├── migrate/               # Runner de migraciones embebidas + EnsureAppLogin
+│   ├── seed/                  # Seed determinista de desarrollo/UAT
+│   └── openapi-check/         # Validación de OpenAPI, ejemplos y baseline
+├── db/migrations/             # Migraciones SQL embebidas (0001, 0002) y runner Go
+├── internal/
+│   ├── auth/                  # JWT, TOTP MFA, hashing de contraseñas/secretos
+│   ├── config/                # Configuración por entorno
+│   ├── httpapi/               # Router, middlewares, handlers y contract tests
+│   ├── seed/                  # Fixtures deterministas (2 tenants)
+│   ├── store/                 # Persistencia pgx con transacciones tenant-scoped
+│   ├── tenant/                # Contexto de tenant/rol/ámbito y permisos
+│   └── testdb/                # DB temporal para tests integration
+├── openapi/                   # Contrato v1.yaml, baseline y loader/validador
+├── pkg/openapiclient/         # Cliente Go tipado generado (oapi-codegen)
+├── deploy/compose/            # Compose de desarrollo (PostgreSQL 16 + API opcional)
+├── docs/                      # Arquitectura, ADRs, delivery/backlog, QA, UAT, gates
+├── scripts/                   # bootstrap, dev-api, generate, smoke, validate
+├── agent/ admin/ player/      # Placeholders (se implementan en sprints posteriores)
+├── references/                # Clones upstream solo lectura (ignorado por Git)
+├── Dockerfile                 # Imagen multi-stage de la API
+└── .github/workflows/ci.yml   # CI: lint, OpenAPI, unit, integration+contract+smoke
+```
+
+## Requisitos
+
+- Go **>= 1.26** (el repo fija `go 1.26.0`).
+- Docker + Docker Compose v2 (para PostgreSQL local y smoke).
+- `curl` y `jq` (script de smoke).
+- Opcional: `oapi-codegen` v2.9.0 (se invoca vía `go run`, no requiere instalación global).
+
+## Inicio rápido (desarrollo local)
+
+```bash
+cp .env.example .env        # opcional: valores por defecto de dev ya funcionan
+make bootstrap              # PostgreSQL 127.0.0.1:55432 + migraciones + samba_app + seed
+make validate               # gofmt + go vet + OpenAPI + unit + integration/contract
+make smoke                  # smoke HTTP contra la API local (auto-arranca en 127.0.0.1:18081)
+```
+
+`make bootstrap` solo gestiona el proyecto Compose `samba-media-dev` y publica PostgreSQL
+en loopback (`127.0.0.1:55432`); no toca contenedores de otros proyectos.
+
+Para ejecutar la API manualmente:
+
+```bash
+make api                    # 127.0.0.1:18081 usando el rol samba_app (RLS activo)
+curl -s http://127.0.0.1:18081/healthz
+curl -s http://127.0.0.1:18081/readyz
+```
+
+## Comandos principales
+
+| Comando | Descripción |
+|---|---|
+| `make bootstrap` | Levanta PostgreSQL dev, aplica migraciones, habilita login `samba_app` y siembra datos demo. |
+| `make api` | Ejecuta la API en `127.0.0.1:18081` con `DATABASE_URL` del rol `samba_app`. |
+| `make migrate` / `make migrate-status` | Aplica migraciones / consulta versión actual y última. |
+| `make seed` | Aplica seed determinista (rechaza `APP_ENV=production`). |
+| `make build` | Compila `bin/api`, `bin/migrate`, `bin/seed`, `bin/openapi-check`. |
+| `make test` | Tests unitarios (sin base de datos). |
+| `make test-integration` | Tests integration + contract contra PostgreSQL real (`-p 1`). |
+| `make test-cover` | Todos los tests con perfil de cobertura. |
+| `make lint` | Verifica `gofmt` y `go vet` (incluye build tag `integration`). |
+| `make openapi` | Valida `openapi/v1.yaml`, ejemplos y compatibilidad con baseline. |
+| `make generate` | Regenera `pkg/openapiclient/client.gen.go` y valida el contrato. |
+| `make smoke` | Ejecuta smoke HTTP (auto-arranca la API si no está levantada). |
+| `make validate` | Validación completa local. |
+
+## API y contrato
+
+- Contrato fuente: [`openapi/v1.yaml`](openapi/v1.yaml) (OpenAPI 3.1.0, 28 paths, 49
+  schemas). Baseline de compatibilidad: [`openapi/v1.baseline.yaml`](openapi/v1.baseline.yaml).
+- Cliente Go tipado generado: [`pkg/openapiclient/client.gen.go`](pkg/openapiclient/client.gen.go)
+  (config en [`oapi-codegen.yaml`](oapi-codegen.yaml)).
+- Superficie S0:
+  - Salud: `GET /healthz`, `GET /readyz` (raíz, fuera de `/v1`).
+  - Auth: `POST /v1/auth/login`, `/auth/mfa/verify`, `/auth/refresh`, `/auth/logout`,
+    `/auth/context`, `GET /v1/auth/me`.
+  - Tenancy: `/v1/clients` (solo platform admin), `/v1/projects`, `/v1/sites`, `/v1/devices`,
+    `/v1/users`, `/v1/users/{userId}/memberships`.
+  - Dispositivos: `POST /v1/enrollments`, `POST /v1/device/enroll`,
+    `POST /v1/device/heartbeat`.
+- Errores estructurados (`ErrorResponse` con `error.code`/`error.message`/`requestId`),
+  request ID, security headers, rate limit en login, logs `slog` y shutdown graceful.
+- Aislamiento multi-tenant: RLS `FORCE` en tablas con `client_id`, rol de aplicación
+  `samba_app` (`NOSUPERUSER`, `NOBYPASSRLS`), funciones `SECURITY DEFINER` de auth
+  propiedad de `samba_auth` (`NOLOGIN`, `BYPASSRLS`), y auditoría de accesos denegados.
+  Diferencia 403 (recurso existe en otro tenant) de 404 sin exponer datos.
+
+## Datos de desarrollo (seed)
+
+Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
+
+- Clientes: `Cliente Demo A` (`11111111-1111-4111-8111-111111111111`) y
+  `Cliente Demo B` (`22222222-2222-4222-8222-222222222222`).
+- Usuarios:
+  - `admin@samba.test` — platform superadmin (MFA obligatorio).
+  - `admin-a@samba.test` — `client_admin` de Cliente Demo A (MFA obligatorio).
+  - `operator-a@samba.test` — `operator` de Cliente Demo A.
+  - `operator-b@samba.test` — `operator` de Cliente Demo B.
+  - `tech-a@samba.test` — `technician` acotado a Proyecto Norte / Sucursal Centro.
+- Contraseña por defecto: `DemoPass123!` (`SEED_PASSWORD`).
+- Secretos TOTP dev: `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (`admin@samba.test`) y
+  `KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU` (`admin-a@samba.test`), configurables con
+  `SEED_ADMIN_MFA_SECRET` y `SEED_ADMIN_A_MFA_SECRET`.
+- **Nunca** reutilizar estos valores fuera de desarrollo local.
+
+## Pruebas
+
+| Set | Comando | Qué cubre |
+|---|---|---|
+| Unit | `go test -count=1 ./...` | Middlewares, validaciones, auth/TOTP/JWT, helpers de store, seed, migraciones embebidas, OpenAPI. |
+| Integration | `go test -tags=integration -p 1 -count=1 ./...` | PostgreSQL real: migraciones/roles/RLS, dos tenants, auth/MFA/refresh, enrolamiento/heartbeat, auditoría append-only. |
+| Contract | incluido en integration | Cada request/response HTTP real se valida contra `openapi/v1.yaml` con `kin-openapi`. |
+| Smoke | `./scripts/smoke.sh` | API arrancada contra PostgreSQL dev: health/ready, login/RBAC, aislamiento 403/404, logout, MFA challenge, OpenAPI check. |
+| E2E CI/PR | `.github/workflows/ci.yml` | Pipeline definido; ejecución real en GitHub Actions pendiente de repositorio/PR (no verificable localmente). |
+
+> Los tests integration usan PostgreSQL real en `127.0.0.1:55432` y crean bases
+> temporales `samba_test_<hex>`; se ejecutan con `-p 1` porque el rol `samba_app` es
+> cluster-wide y las migraciones lo modifican globalmente. `make validate` restaura al
+> final la contraseña dev de `samba_app`; si ejecutas `make test-integration` por separado,
+> ejecuta `make migrate` antes de `make api` o `make smoke`.
+
+## Documentación
+
+Índice completo en [`docs/README.md`](docs/README.md). Puntos de entrada:
+
+- Arquitectura: [`docs/PROJECT_ARCHITECTURE.md`](docs/PROJECT_ARCHITECTURE.md),
+  [`docs/OS_AGENT_ARCHITECTURE.md`](docs/OS_AGENT_ARCHITECTURE.md).
+- Decisiones: [`docs/ADR_STACK.md`](docs/ADR_STACK.md),
+  [`docs/ADR_002_UPSTREAM_BASE.md`](docs/ADR_002_UPSTREAM_BASE.md),
+  [`docs/WRAP_VS_BUILD.md`](docs/WRAP_VS_BUILD.md).
+- Entrega y Sprint Gate: [`docs/delivery/README.md`](docs/delivery/README.md),
+  [`docs/delivery/SPRINT_GATE_CHECKLIST.md`](docs/delivery/SPRINT_GATE_CHECKLIST.md),
+  [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md).
+- Backlog por sprint: [`docs/delivery/backlog.md`](docs/delivery/backlog.md).
+- Evidencia S0: [`docs/delivery/evidence/sprint-00/`](docs/delivery/evidence/sprint-00/README.md).
+
+## Seguridad y contribución
+
+- No commitear secretos; `.env` está ignorado. En producción usar gestor de secretos.
+- Cambios de API/esquema/protocolo actualizan `openapi/`, `db/` y documentación en el
+  mismo cambio; `openapi/v1.baseline.yaml` solo se actualiza tras aprobación del cambio.
+- `references/` es solo lectura, ignorado por Git; no copiar código upstream sin revisar
+  licencia y registrar atribución en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- Flujo de ramas/PR: una rama por historia, commits atómicos, PR con evidencia de tests;
+  no se marca `Done` ni se pasa de sprint sin Sprint Gate aprobado.
+# samba_media
