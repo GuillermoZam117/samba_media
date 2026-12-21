@@ -1,0 +1,240 @@
+sprint:
+  id: S1
+  number: 1
+  name: "Enrolamiento, agente mínimo y comandos firmados"
+  calendar: "Semanas 2–3 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 32
+  goal: "Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Windows/Linux y operar comandos firmados screenshot/reboot con auditoría."
+  test_focus: "Unit de firma/idempotencia y backoff; integration de enrolamiento, outbox y estados; e2e de enrolar→heartbeat→screenshot/reboot; smoke de agente y panel."
+  uat_focus: "Piloto en 1–2 equipos: enrolar, ver estado online, ejecutar screenshot/reboot y revisar auditoría; código inválido/vencido falla limpio."
+  dependencies: [S0]
+  risks:
+    - "Session 0/1 en Windows y Wayland en Linux pueden impedir screenshot; debe fallar limpio y reportar capability."
+    - "Reinicio durante pruebas: usar VMs/equipos de piloto y ventana acordada."
+stories:
+  - id: US-005
+    title: "Enrolamiento one-time y tokens de dispositivo"
+    epic: E2
+    priority: P0
+    estimate_sp: 5
+    requirements: [FR-01, FR-09, NFR-01]
+    dependencies: [US-002, US-003, US-004]
+    story: >-
+      Como administrador, quiero generar códigos de enrolamiento aleatorios de un solo uso para que
+      un dispositivo obtenga su identidad y token sin reutilizar secretos ni confiar en datos del equipo.
+    ac:
+      - "Dado un administrador con permiso, cuando crea un enrolamiento, entonces el código es aleatorio, se guarda solo su hash, tiene TTL corto, max_attempts y rate limit, y queda auditado."
+      - "Dado un dispositivo con código válido, cuando llama a POST /device/enroll, entonces recibe deviceId, token de un solo uso y perfil inicial; el token se guarda hasheado y el código queda consumido."
+      - "Dado un código inválido, vencido, reutilizado o con intentos agotados, cuando se intenta enrolar, entonces responde 4xx sin revelar si el código existe y registra el intento."
+    scope_in:
+      - "POST /enrollments (admin) y POST /device/enroll."
+      - "Código aleatorio, hash, TTL, max_attempts, rate limit y auditoría."
+      - "Token de dispositivo hasheado, rotación y revocación."
+    scope_out:
+      - "Atestación TPM/Keystore (se puede añadir después)."
+      - "Auto-registro sin código."
+    nfr:
+      - "Código nunca derivado de hostname/MAC/serial; sin secretos en logs."
+      - "Respuestas de error uniformes para evitar enumeración."
+    tasks:
+      - {title: "Crear tablas/endpoints de enrollment_codes y device_tokens", role: "Backend", estimate: "6h"}
+      - {title: "Implementar generación aleatoria, hash, TTL, intentos y rate limit", role: "Backend", estimate: "6h"}
+      - {title: "Implementar canje, creación de dispositivo, token y auditoría", role: "Backend", estimate: "6h"}
+      - {title: "Probar códigos válidos, inválidos, vencidos, reutilizados y rate limit", role: "QA", estimate: "6h"}
+      - {title: "Revisar fuerza del código, almacenamiento de tokens y enumeración", role: "Security", estimate: "4h"}
+    tests:
+      smoke:
+        - "Crear enrolamiento y canjearlo con un cliente de prueba devuelve token y dispositivo."
+      unit:
+        - "Generador de códigos usa entropía suficiente; hash y comparación en tiempo constante."
+      integration:
+        - "Código vencido, reutilizado y con intentos agotados devuelve 4xx; el dispositivo no se duplica."
+      e2e:
+        - "Admin crea código, dispositivo se enrola y el heartbeat inicial autentica con el token emitido."
+    uat:
+      - case: "Admin genera un código y lo usa en un equipo de piloto."
+        expected: "El equipo aparece enrolado y el código no puede reutilizarse."
+      - case: "Se intenta enrolar con un código vencido o ya usado."
+        expected: "Error claro sin datos sensibles y registro de auditoría."
+
+  - id: US-006
+    title: "Agente Go base multiplataforma con heartbeat y journal"
+    epic: E3
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-07, FR-09, NFR-02, NFR-03, NFR-06]
+    dependencies: [US-004, US-005]
+    story: >-
+      Como operador, quiero un agente Go instalado como servicio en Windows y Linux que reporte
+      heartbeat, versión y capacidades, y sobreviva caídas de red o reinicios sin abrir puertos.
+    ac:
+      - "Dado el agente instalado como servicio Windows/systemd, cuando arranca, entonces carga su configuración y token del almacén seguro y no escucha puertos de entrada."
+      - "Dado el agente en ejecución, cuando pasa el intervalo configurado, entonces envía heartbeat con bootId, uptime, versión, protocolo y capabilities; ante error aplica jitter y backoff con tope."
+      - "Dado un reinicio del agente o del equipo, cuando vuelve a arrancar, entonces conserva su identidad y reanuda heartbeat sin enrolarse de nuevo."
+    scope_in:
+      - "Binario Go con compilación Windows/Linux, servicio y logs estructurados."
+      - "Configuración local, almacén seguro de token y journal SQLite con migraciones embebidas."
+      - "Cliente HTTPS con auth, jitter, backoff, timeout y User-Agent/versión."
+    scope_out:
+      - "Reconciliación target-state y self-update (Sprint 5)."
+      - "Player/kiosco (Sprint 4)."
+    nfr:
+      - "Consumo de recursos bajo; sin shell general ni puertos entrantes."
+      - "Reintentos acotados y sin pérdida de identidad; logs sin token."
+    tasks:
+      - {title: "Crear estructura del agente, build cruzado y servicio Windows/systemd", role: "Agent", estimate: "8h"}
+      - {title: "Implementar configuración, almacén seguro de token y journal SQLite", role: "Agent", estimate: "8h"}
+      - {title: "Implementar heartbeat con jitter, backoff y capabilities", role: "Agent", estimate: "8h"}
+      - {title: "Probar agente en Windows y Linux, caída de red y reinicio", role: "QA", estimate: "8h"}
+      - {title: "Documentar instalación, configuración y operación", role: "Tech Lead", estimate: "4h"}
+    tests:
+      smoke:
+        - "Agente instalado en VM Windows/Linux arranca como servicio y el heartbeat es aceptado por la API."
+      unit:
+        - "Backoff exponencial con tope, jitter dentro de rango y parseo de configuración."
+      integration:
+        - "Heartbeat actualiza last_seen y estado online; sin heartbeat pasa a stale/offline según umbral."
+      e2e:
+        - "Enrolar agente, cortar red, reconectar y reiniciar el equipo: la identidad se conserva y el heartbeat se reanuda."
+    uat:
+      - case: "Instalar el agente en un equipo Windows y un Linux de piloto."
+        expected: "Ambos aparecen online con versión, OS y bootId."
+      - case: "Desconectar red durante un minuto y reconectar."
+        expected: "El agente reintenta con backoff y vuelve a online sin duplicar dispositivo."
+
+  - id: US-007
+    title: "Comandos firmados, outbox idempotente y auditoría"
+    epic: E4
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-08, FR-13, NFR-01]
+    dependencies: [US-002, US-004, US-006]
+    story: >-
+      Como operador, quiero enviar comandos firmados con idempotencia, TTL y auditoría para que el
+      agente ejecute solo acciones permitidas y nunca duplique efectos ante reintentos.
+    ac:
+      - "Dado un comando creado por un usuario autorizado, cuando se encola, entonces se valida allowlist y payload, se firma con Ed25519 sobre JSON canónico y pasa por los estados CREATED→VALIDATED→SIGNED→QUEUED→DISPATCHED→ACKED→RUNNING→SUCCEEDED/FAILED."
+      - "Dado un command_id ya procesado, cuando el agente reintenta o el operador reenvía, entonces la API responde DUPLICADO/EN_PROCESO y no se ejecuta dos veces."
+      - "Dado un comando vencido, cancelado o con firma inválida, cuando el agente lo recibe, entonces lo rechaza y reporta el error; toda transición queda auditada."
+    scope_in:
+      - "Tablas commands, command_targets, command_results, command_executions y command_locks."
+      - "Outbox/lease, firma/verificación, idempotencia, TTL, ack/result y cancelación."
+      - "Auditoría de actor, tenant, dispositivo, payload y resultado."
+    scope_out:
+      - "Comandos de player/kiosco/optimización (sprints posteriores)."
+      - "Push WebSocket (polling es suficiente en v1)."
+    nfr:
+      - "Firma verificable por clave pública; clave privada fuera del agente."
+      - "Sin shell general; allowlist explícita por método y versión."
+    tasks:
+      - {title: "Crear migraciones y endpoints de comandos, targets y resultados", role: "Backend", estimate: "8h"}
+      - {title: "Implementar outbox con lease, TTL, idempotencia y auditoría", role: "Backend", estimate: "8h"}
+      - {title: "Implementar firma Ed25519/JCS y verificación en agente", role: "Security", estimate: "6h"}
+      - {title: "Implementar polling, ack, ejecución y reporte en agente", role: "Agent", estimate: "8h"}
+      - {title: "Probar duplicados, expirados, firma inválida y concurrencia", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "Crear comando permitido, el agente lo recibe, ackea y reporta SUCCEEDED."
+      unit:
+        - "JSON canónico estable; firma válida aceptada y firma alterada rechazada; idempotencia por command_id."
+      integration:
+        - "Dos workers/agentes compiten por el mismo comando: solo uno lo ejecuta y el otro recibe DUPLICADO/EN_PROCESO."
+        - "Comando vencido o cancelado no se despacha y queda auditado."
+      e2e:
+        - "Operador envía screenshot firmado, el agente lo ejecuta, el resultado aparece en el panel y en auditoría."
+    uat:
+      - case: "Operador con permiso envía un comando y otro usuario sin permiso intenta repetirlo."
+        expected: "El primero se ejecuta y audita; el segundo recibe 403."
+      - case: "Se reenvía el mismo comando dos veces."
+        expected: "No hay doble ejecución ni doble efecto."
+
+  - id: US-008
+    title: "Ejecución screenshot y reboot en Windows/Linux"
+    epic: E3
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-08, FR-09, NFR-06, NFR-08]
+    dependencies: [US-006, US-007]
+    story: >-
+      Como operador, quiero capturar la pantalla y reiniciar equipos de forma controlada desde la
+      consola, con adaptadores por SO y fallo limpio cuando no hay sesión gráfica disponible.
+    ac:
+      - "Dado Windows con sesión interactiva, cuando se ejecuta screenshot, entonces el broker en Session 1 captura y devuelve imagen/metadata; sin sesión falla con error claro y capability false."
+      - "Dado Linux con X11, cuando se ejecuta screenshot, entonces captura la pantalla; en Wayland/headless falla limpio sin bloquear el agente."
+      - "Dado un comando reboot autorizado, cuando se ejecuta, entonces agenda el reinicio, evita duplicados y reporta offline→online al reconectar."
+    scope_in:
+      - "Broker Windows Session 1 con IPC autenticado (named pipe ACL)."
+      - "Adaptador Linux para X11/Wayland/headless y detección de display."
+      - "Política de reboot con delay, lock check y auditoría."
+    scope_out:
+      - "Apagado, shell arbitrario o cambio de red/usuarios."
+      - "Grabación de vídeo o control interactivo."
+    nfr:
+      - "Screenshot no exfiltra más allá de la pantalla visible; límites de tamaño y timeout."
+      - "Reboot se rechaza si hay un comando o actualización en curso en el agente; la coordinación completa con update locks y 423 se integra en US-024 (S5)."
+    tasks:
+      - {title: "Implementar broker Windows Session 1 e IPC autenticado", role: "Agent", estimate: "8h"}
+      - {title: "Implementar captura screenshot Windows y adaptador Linux", role: "Agent", estimate: "8h"}
+      - {title: "Implementar reboot controlado, delay, idempotencia y reporte", role: "Agent", estimate: "4h"}
+      - {title: "Probar Windows con/sin sesión, Linux X11/Wayland y reinicio real", role: "QA", estimate: "6h"}
+      - {title: "Documentar matriz de soporte y fallos conocidos", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Screenshot en VM Windows con sesión y en Linux X11 devuelve imagen válida."
+      unit:
+        - "Detección de capability screenshot/reboot y validación de parámetros."
+      integration:
+        - "Comando screenshot sin display devuelve FAILED con error claro y no deja el comando colgado."
+      e2e:
+        - "Reboot en VM: comando pasa a RUNNING, dispositivo queda offline y al volver reporta SUCCEEDED/VERIFIED."
+    uat:
+      - case: "Operador envía screenshot a un equipo Windows y a uno Linux del piloto."
+        expected: "Recibe imagen o error explicable; la acción queda auditada."
+      - case: "Operador envía reboot a un equipo de piloto."
+        expected: "El equipo reinicia una sola vez, vuelve online y el estado es visible."
+
+  - id: US-009
+    title: "Panel de dispositivos, estados y piloto 1–2 equipos"
+    epic: E5
+    priority: P0
+    estimate_sp: 5
+    requirements: [FR-02, FR-07, FR-09, NFR-03, NFR-08]
+    dependencies: [US-003, US-005, US-006, US-008]
+    story: >-
+      Como operador, quiero ver la lista y el detalle de mis dispositivos con estado, versiones,
+      heartbeat y consola de comandos para operar el piloto desde una sola vista.
+    ac:
+      - "Dado un usuario autenticado, cuando abre la lista de dispositivos, entonces ve solo su ámbito con estado online/stale/offline, versión, SO y last_seen."
+      - "Dado un dispositivo, cuando abro su detalle, entonces veo heartbeat, capabilities, comandos recientes y sus resultados; puedo enviar comandos permitidos según permiso."
+      - "Dado un equipo sin heartbeat, cuando supera el umbral configurado, entonces el estado cambia a stale/offline sin flapping y el cambio queda visible."
+    scope_in:
+      - "API de lista/detalle de dispositivos y endpoint de estado."
+      - "UI de lista, detalle, consola de comandos y filtros por proyecto/sitio."
+      - "Sweeper de estados online/stale/offline con umbrales e histéresis."
+    scope_out:
+      - "Consola central completa y gestión de tenants (Sprint 2)."
+      - "Contenido y player (Sprints 3–4)."
+    nfr:
+      - "Lista paginada y filtrable; no cargar toda la flota en una sola respuesta."
+      - "UI usable por operador no técnico; estados y errores claros."
+    tasks:
+      - {title: "Implementar API de dispositivos, heartbeat y estado con umbrales", role: "Backend", estimate: "6h"}
+      - {title: "Implementar UI de lista/detalle y consola de comandos", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar sweeper de online/stale/offline con histéresis", role: "Backend", estimate: "4h"}
+      - {title: "Preparar runbook y ejecutar piloto en 1–2 equipos", role: "QA", estimate: "6h"}
+      - {title: "Documentar evidencia del piloto y lecciones", role: "PO", estimate: "2h"}
+    tests:
+      smoke:
+        - "Login, abrir lista de dispositivos y ver el dispositivo del piloto en estado online."
+      unit:
+        - "Cálculo de estado con umbrales normal/crítico e histéresis."
+      integration:
+        - "Heartbeat actualiza last_seen; al dejar de recibir pasa a stale y luego offline según configuración."
+      e2e:
+        - "Flujo operador: login → dispositivo → detalle → enviar screenshot → ver resultado y auditoría."
+    uat:
+      - case: "Piloto con 1–2 equipos enrolados (Windows/Linux)."
+        expected: "Los equipos se ven online, se captura screenshot y se reinicia con evidencia."
+      - case: "Se apaga un equipo del piloto."
+        expected: "El panel lo muestra offline tras el umbral y no genera falsos positivos."

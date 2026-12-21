@@ -1,0 +1,47 @@
+name: samba-media-dev
+
+# Stack de desarrollo local. Solo publica puertos en loopback (127.0.0.1) para
+# no exponer la base ni la API a la LAN. El servicio `api` usa el profile `full`
+# (requiere construir la imagen Go); el flujo local normal compila el binario con
+# `make build` y `scripts/dev-api.sh`.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: samba-media-dev-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-samba_media}
+    ports:
+      - "127.0.0.1:${POSTGRES_DEV_PORT:-55432}:5432"
+    volumes:
+      - samba_media_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-samba_media}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+  api:
+    profiles: ["full"]
+    container_name: samba-media-dev-api
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: development
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://samba_app:${APP_DB_PASSWORD:-samba_app_dev_password}@postgres:5432/${POSTGRES_DB:-samba_media}?sslmode=disable
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-dev-only-jwt-signing-key-change-me-0123456789}
+      REQUIRE_ADMIN_MFA: "true"
+    ports:
+      - "127.0.0.1:${API_DEV_PORT:-18081}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  samba_media_dev_pgdata:

@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (gofmt + go vet)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+      - name: gofmt
+        run: |
+          unformatted="$(find . -path ./references -prune -o -name '*.go' -print0 | xargs -0 gofmt -l)"
+          if [[ -n "${unformatted}" ]]; then
+            echo "gofmt required for:" >&2
+            echo "${unformatted}" >&2
+            exit 1
+          fi
+      - name: go vet
+        run: |
+          go vet ./...
+          go vet -tags=integration ./...
+
+  openapi:
+    name: OpenAPI contract + baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+      - name: Validate spec, examples and breaking changes
+        run: go run ./cmd/openapi-check
+      - name: OpenAPI unit tests
+        run: go test -count=1 ./openapi/...
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+      - name: go test ./...
+        run: go test -count=1 ./...
+
+  integration:
+    name: Integration + contract + smoke (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: samba_media
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d samba_media"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      APP_ENV: development
+      MIGRATE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55432/samba_media?sslmode=disable
+      SEED_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55432/samba_media?sslmode=disable
+      APP_DB_PASSWORD: samba_app_dev_password
+      JWT_SIGNING_KEY: dev-only-jwt-signing-key-change-me-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+      - name: Integration + contract tests (serialized: cluster-wide samba_app role)
+        run: go test -tags=integration -p 1 -count=1 -coverprofile=coverage-integration.out ./...
+      - name: Coverage summary
+        run: go tool cover -func=coverage-integration.out | tail -1
+      - name: Migrate + enable app login + seed dev database
+        run: |
+          go run ./cmd/migrate -dsn "${MIGRATE_DATABASE_URL}" -ensure-app-login -app-password "${APP_DB_PASSWORD}"
+          go run ./cmd/seed -dsn "${SEED_DATABASE_URL}"
+      - name: Smoke test against local API
+        env:
+          API_URL: http://127.0.0.1:18081
+          SMOKE_START_API: '1'
+        run: ./scripts/smoke.sh
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-integration
+          path: coverage-integration.out

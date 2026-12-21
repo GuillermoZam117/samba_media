@@ -1,0 +1,198 @@
+sprint:
+  id: S5
+  number: 5
+  name: "Agente robusto: target-state, locks y self-update A/B"
+  calendar: "Semanas 10–11 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 28
+  goal: "Convertir el agente Go en un reconciliador de estado deseado firmado, con locks, API local autenticada, self-update A/B con rollback y safe_mode ante boot loop."
+  test_focus: "Unit de firma/ETag/diff/locks; integration de reconciliación, 304, 423 y liberación por TTL; e2e de update A/B con rollback, boot loop→safe_mode y caos de red/reinicio."
+  uat_focus: "Operador/Tech Lead observan convergencia de configuración, bloqueo por update lock, actualización A/B con rollback y recuperación ante fallos simulados."
+  dependencies: [S4]
+  risks:
+    - "Un error en el reconciliador puede dejar el dispositivo en estado inconsistente; journal antes del efecto y pruebas de caos son bloqueantes."
+    - "El self-update A/B toca el propio agente: probar primero en VMs y mantener acceso remoto por Tailscale como respaldo."
+    - "La API local no debe escuchar en 0.0.0.0 ni omitir autenticación."
+stories:
+  - id: US-022
+    title: "Target-state firmado, reconciliación por diff y reporte por diff"
+    epic: E8
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-09, FR-13, NFR-01, NFR-02]
+    dependencies: [US-006, US-007, US-018]
+    story: >-
+      Como operador, quiero que el agente reciba un estado deseado firmado y lo reconcilie por diff
+      de forma serializada y cancelable, reportando solo cambios para que la flota converja sin
+      picos ni efectos duplicados.
+    ac:
+      - "Dado un target-state nuevo, cuando el agente hace poll con If-None-Match, entonces 304 no modifica el estado y una revisión nueva se valida (firma, deviceId, expiresAt, sha256) antes de cachearse y aplicarse."
+      - "Dado un diff entre current y target, cuando se aplica, entonces los pasos son idempotentes y serializados; un target nuevo cancela el apply en curso y nunca corren dos applies simultáneos."
+      - "Dado un cambio de estado, cuando el agente reporta, entonces envía solo el diff contra el último reporte confirmado (máx. cada 10 s), lo cachea en disco y respeta Retry-After."
+    scope_in:
+      - "GET /device/desired-state con ETag/304 y validación de firma/expiración/revisión."
+      - "Reconciliador serializado y cancelable con journal de pasos y diff a pasos idempotentes."
+      - "Reporte por diff con cache en disco, jitter y backoff."
+    scope_out:
+      - "Self-update A/B y safe_mode (US-023)."
+      - "Update locks y API local (US-024)."
+    nfr:
+      - "Poll con jitter 0–30 s y backoff con tope; sin secretos en logs."
+      - "Persistencia atómica del target y journal en SQLite."
+    tasks:
+      - {title: "Implementar endpoint/cache de desired-state con ETag/304 y firma", role: "Agent", estimate: "8h"}
+      - {title: "Implementar reconciliador serializado, cancelable y diff a pasos", role: "Agent", estimate: "8h"}
+      - {title: "Implementar reporte por diff con cache y Retry-After", role: "Agent", estimate: "6h"}
+      - {title: "Probar 304, target inválido, cancelación y convergencia", role: "QA", estimate: "6h"}
+      - {title: "Documentar modelo target/current y estados de apply", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Agente recibe target firmado, aplica la configuración y reporta applied con la revisión."
+      unit:
+        - "Validación de firma/deviceId/expiresAt/revisión; 304 lógico; generación de pasos idempotentes."
+      integration:
+        - "304 no reaplica; target nuevo cancela el apply en curso; un solo apply concurrente."
+      e2e:
+        - "Cambiar configuración en el panel y observar convergencia y reporte por diff en el agente."
+    uat:
+      - case: "Operador cambia una configuración del dispositivo y observa appliedRevision actualizado."
+        expected: "El agente converge sin reiniciar manualmente y el panel refleja la revisión."
+      - case: "Se envía un target con firma inválida o expirado."
+        expected: "El agente lo rechaza, conserva el último target válido y reporta el error."
+
+  - id: US-023
+    title: "Self-update A/B del agente y player con anti-downgrade y safe_mode"
+    epic: E8
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-09, NFR-01, NFR-02, NFR-06]
+    dependencies: [US-020, US-022]
+    story: >-
+      Como operador, quiero actualizar agente y player con slots A/B firmados y rollback
+      automático, y que un boot loop entre en safe_mode para evitar dejar equipos inutilizables.
+    ac:
+      - "Dado un manifiesto de update firmado, cuando el agente lo aplica, entonces descarga a .part, verifica sha256, firma y keyId, extrae con límites en el slot inactivo y activa tras healthcheck."
+      - "Dado que el componente actualizado falla el healthcheck, cuando se agota el timeout o no hay salud, entonces restaura el slot previous y reporta rolled_back."
+      - "Dado 3 arranques consecutivos sin heartbeat/salud OK, cuando el agente inicia, entonces entra en safe_mode, no aplica updates automáticos y reporta para intervención."
+      - "Dado un manifiesto con versión menor a la instalada, cuando no es un rollback explícito firmado, entonces se rechaza con DOWNGRADE_RECHAZADO."
+    scope_in:
+      - "Slots A/B por componente (agent/player), descarga .part y verificación de integridad/firma."
+      - "Activación, healthcheck, promoción y rollback; anti-downgrade."
+      - "boot_count, safe_mode y reporte por /agent/updates/{updateId}/report."
+    scope_out:
+      - "Actualización del sistema operativo o paquetes del SO."
+      - "Distribución/CDN de artefactos de producción."
+    nfr:
+      - "Nunca dejar el dispositivo sin versión arrancable; journal PRE_ACTIVATE antes de cambiar slot."
+      - "Extracción segura: sin symlinks, sin '..', límites de entradas/bytes y allowlist."
+    tasks:
+      - {title: "Implementar slots A/B y descarga/verificación firmada", role: "Agent", estimate: "8h"}
+      - {title: "Implementar activación, healthcheck, promoción y rollback", role: "Agent", estimate: "8h"}
+      - {title: "Implementar boot_count, safe_mode y reporte de update", role: "Agent", estimate: "6h"}
+      - {title: "Probar downgrade, healthcheck fallido, boot loop y rollback", role: "QA", estimate: "6h"}
+      - {title: "Documentar procedimiento de actualización y recuperación", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Agente/player aplican un update firmado y reportan activated."
+      unit:
+        - "Validación de firma/keyId/sha256, anti-downgrade y límites de extracción."
+      integration:
+        - "Healthcheck fallido revierte a previous; 3 boots fallidos activan safe_mode."
+      e2e:
+        - "Actualizar agente/player en VM, simular fallo y verificar rollback y reporte al central."
+    uat:
+      - case: "Tech Lead/operador actualiza el agente en un equipo piloto y verifica versión y salud."
+        expected: "El equipo reporta la nueva versión activa y sigue operando."
+      - case: "Se simula un fallo de la versión nueva."
+        expected: "El agente vuelve a la versión anterior o entra en safe_mode reportando el estado."
+
+  - id: US-024
+    title: "Update locks 423, API local autenticada y persistencia SQLite"
+    epic: E8
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-08, FR-09, NFR-01, NFR-02]
+    dependencies: [US-008, US-022]
+    story: >-
+      Como operador, quiero que las operaciones incompatibles se coordinen con locks y que el
+      agente exponga una API local autenticada para diagnóstico, evitando reinicios durante
+      actualizaciones y accesos sin autorización.
+    ac:
+      - "Dado un lock activo de scope agent, player, content, os o maintenance, cuando llega un comando incompatible (reboot/update/purge), entonces el servidor responde 423 con reason y retryAfter y el comando queda blocked sin perderse."
+      - "Dado un lock cuyo TTL vence o un agente caído que no lo renueva, cuando expira, entonces el lock se libera y el comando blocked se reintenta una sola vez."
+      - "Dado el API local, cuando un cliente llama endpoints de health/diagnostics/player/update, entonces requiere token local rotativo con scope y bind solo a 127.0.0.1 o IP Tailscale, nunca 0.0.0.0/LAN."
+      - "Dado un reinicio del agente, cuando arranca, entonces SQLite en WAL con migraciones embebidas conserva journal, target y boot_count sin corrupción."
+    scope_in:
+      - "Tabla device_update_locks, adquisición/renovación/expiración y lógica 423/blocked."
+      - "API local loopback/Tailscale con tokens rotativos y scopes."
+      - "Persistencia SQLite WAL, migraciones embebidas y recuperación tras reinicio."
+    scope_out:
+      - "Acceso remoto interactivo o shell local."
+      - "Exponer la API local a LAN/internet."
+    nfr:
+      - "Mínimo privilegio; token local rotativo y nunca en logs."
+      - "Locks con TTL y renovación por heartbeat para evitar huérfanos."
+    tasks:
+      - {title: "Crear esquema/API de update locks y lógica 423/blocked", role: "Backend", estimate: "6h"}
+      - {title: "Implementar locks locales, TTL, renovación y reintento único", role: "Agent", estimate: "6h"}
+      - {title: "Implementar API local autenticada con scopes", role: "Agent", estimate: "6h"}
+      - {title: "Implementar persistencia SQLite WAL y migraciones embebidas", role: "Agent", estimate: "4h"}
+      - {title: "Probar 423, expiración, auth local y recuperación tras reinicio", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "Con lock activo, un reboot responde 423/blocked; al liberar, se ejecuta una vez."
+      unit:
+        - "Adquisición/expiración/renovación de locks, validación de scopes y token local."
+      integration:
+        - "Lock vencido libera y reintenta el comando una sola vez; API local rechaza sin token o desde LAN."
+      e2e:
+        - "API local autenticada responde health y estado; reiniciar agente conserva journal y locks."
+    uat:
+      - case: "Operador envía reboot durante un update y ve el comando blocked hasta terminar."
+        expected: "El comando no se pierde ni se duplica y se ejecuta tras liberar el lock."
+      - case: "Técnico consulta la API local con token válido y sin token."
+        expected: "Con token responde diagnóstico; sin token devuelve 401."
+
+  - id: US-025
+    title: "Pruebas de caos, migración y hardening del agente"
+    epic: E8
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-09, NFR-01, NFR-02, NFR-05]
+    dependencies: [US-022, US-023, US-024]
+    story: >-
+      Como Tech Lead, quiero una suite de caos y migración que demuestre que el agente sobrevive
+      caídas de red, reinicios y actualizaciones sin duplicar efectos y con privilegios mínimos.
+    ac:
+      - "Dado un entorno de pruebas, cuando se simula caída de red durante apply, reboot a mitad de update, dos applies concurrentes y comando duplicado, entonces el agente converge o hace rollback sin duplicar efectos."
+      - "Dado un agente actualizado desde la versión previa, cuando se ejecuta la migración local, entonces conserva identidad, journal y locks sin pasos manuales."
+      - "Dado el binario y el servicio, cuando se revisa su configuración, entonces corre con mínimo privilegio, sin puertos LAN y sin secretos en logs."
+    scope_in:
+      - "Suite de caos reproducible (red, reinicio, concurrencia, duplicados)."
+      - "Prueba de migración local desde versión previa."
+      - "Hardening de servicio/configuración y runbook de diagnóstico."
+    scope_out:
+      - "Pentest externo completo y certificación (S8)."
+    nfr:
+      - "Pruebas repetibles en CI/VMs, sin flakiness; evidencia con logs y timestamps."
+      - "Sin secretos en artefactos de prueba."
+    tasks:
+      - {title: "Crear suite de caos reproducible en CI/VMs", role: "QA", estimate: "8h"}
+      - {title: "Implementar y probar migración local desde versión previa", role: "Agent", estimate: "6h"}
+      - {title: "Revisar hardening de servicio, permisos y logs", role: "Security", estimate: "4h"}
+      - {title: "Documentar runbook de diagnóstico y recuperación", role: "Tech Lead", estimate: "4h"}
+      - {title: "Revisar evidencia y cerrar hallazgos", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "El agente sobrevive un reinicio en medio de un apply y converge al estado deseado."
+      unit:
+        - "Journal e idempotencia de pasos ante reejecución."
+      integration:
+        - "Red intermitente y dos applies concurrentes no duplican efectos; migración conserva datos."
+      e2e:
+        - "Upgrade local desde la versión previa y ejecución de suite de caos en VM Windows/Linux."
+    uat:
+      - case: "Tech Lead/QA revisan la evidencia de caos y migración."
+        expected: "Todos los escenarios pasan o tienen acción correctiva con dueño y fecha."
+      - case: "Se revisa el runbook de diagnóstico."
+        expected: "Un técnico puede seguir los pasos sin conocimiento previo del código."

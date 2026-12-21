@@ -1,0 +1,194 @@
+sprint:
+  id: S0
+  number: 0
+  name: "Fundación, contratos y CI"
+  calendar: "Semana 1 (5 días hábiles)"
+  duration_days: 5
+  capacity_sp: 24
+  goal: "Dejar repositorio, esquema PostgreSQL con RLS, autenticación/RBAC y contratos OpenAPI listos para construir agente y panel."
+  test_focus: "Smoke de arranque de servicios, unit de RLS/RBAC, integration de migraciones y contract tests de OpenAPI."
+  uat_focus: "PO/Tech Lead validan bootstrap local, aislamiento entre tenants y cobertura de contratos del flujo mínimo."
+  dependencies: []
+  risks:
+    - "Definir stack definitivo (ADR_STACK) antes de codificar; base propuesta Go + React/TypeScript + PostgreSQL."
+    - "Un error de RLS filtra datos entre tenants; las pruebas de aislamiento son bloqueantes."
+stories:
+  - id: US-001
+    title: "Monorepo, CI y harness de pruebas"
+    epic: E1
+    priority: P0
+    estimate_sp: 5
+    requirements: [NFR-03, NFR-05]
+    dependencies: []
+    story: >-
+      Como equipo de plataforma, quiero un monorepo con estructura clara, CI y harness de pruebas
+      para entregar cambios pequeños con calidad verificable desde el primer sprint.
+    ac:
+      - "Dado un pull request, cuando corre CI, entonces ejecuta lint, unit, integration y smoke del stack base y bloquea el merge si algo falla."
+      - "Dado el repo clonado, cuando ejecuto el bootstrap documentado, entonces PostgreSQL y los servicios base levantan en local sin pasos manuales no documentados."
+      - "Dado un cambio de contrato o esquema, cuando abro el PR, entonces la validación de OpenAPI y migraciones corre en CI."
+    scope_in:
+      - "Estructura de carpetas para api, agent, admin, player, db, openapi, scripts y docs."
+      - "Makefile/scripts de bootstrap, lint, test y desarrollo local."
+      - "Pipeline CI con cache, secretos fuera del repo y artefactos de prueba."
+    scope_out:
+      - "Funcionalidades de negocio."
+      - "Infraestructura de producción."
+    nfr:
+      - "Pipeline determinista; duración objetivo menor a 10 minutos por PR."
+      - "Sin secretos en logs ni en el repositorio."
+    tasks:
+      - {title: "Crear estructura del monorepo y README de arranque", role: "Tech Lead", estimate: "4h"}
+      - {title: "Configurar PostgreSQL y servicios base en Compose de desarrollo", role: "DevOps", estimate: "6h"}
+      - {title: "Configurar CI con lint, unit, integration y smoke", role: "DevOps", estimate: "8h"}
+      - {title: "Crear harness, fixtures compartidos y ejemplo de test", role: "QA", estimate: "6h"}
+      - {title: "Documentar comandos y política de ramas/PR", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Bootstrap local levanta PostgreSQL y el healthcheck de servicios base responde 200."
+      unit:
+        - "El harness ejecuta un test de ejemplo y reporta resultado y cobertura."
+      integration:
+        - "CI ejecuta migraciones contra PostgreSQL limpio y valida la conexión de la aplicación."
+      e2e:
+        - "Un PR de prueba recorre lint, unit, integration y smoke en verde."
+    uat:
+      - case: "Un desarrollador clona el repo y sigue el README de bootstrap en una máquina limpia."
+        expected: "Servicios base arriba y un comando único de test devuelve éxito."
+      - case: "Se abre un PR con un test roto."
+        expected: "CI bloquea el merge y muestra el fallo con evidencia."
+
+  - id: US-002
+    title: "Esquema PostgreSQL base, RLS multi-tenant y migraciones"
+    epic: E1
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-01, FR-02, NFR-01, NFR-04]
+    dependencies: [US-001]
+    story: >-
+      Como plataforma, quiero un esquema PostgreSQL versionado con RLS por tenant para aislar los
+      datos de cada cliente desde la base de datos y no depender solo de la capa de aplicación.
+    ac:
+      - "Dado el esquema migrado, cuando un usuario del tenant A consulta recursos, entonces solo ve filas de A y no puede leer ni modificar filas de B."
+      - "Dado un rol de aplicación sin superuser, cuando ejecuta una consulta sin contexto de tenant, entonces no obtiene filas o recibe error controlado."
+      - "Dado un cambio de esquema, cuando se ejecuta la migración desde cero y sobre una versión previa, entonces ambas terminan en el mismo estado."
+    scope_in:
+      - "Tablas base: clients, projects, sites, users, roles, memberships, devices, audit_logs."
+      - "Migraciones versionadas, rol de aplicación no-superuser y políticas RLS."
+      - "Pruebas automatizadas de aislamiento y de migración limpia/upgrade."
+    scope_out:
+      - "Tablas de contenido, comandos y optimización (se añaden en sprints posteriores)."
+      - "Datos semilla de producción."
+    nfr:
+      - "RLS habilitado y forzado en todas las tablas con tenant; worker privilegiado acotado y auditado."
+      - "Migraciones idempotentes y reversibles o con plan de rollback documentado."
+    tasks:
+      - {title: "Diseñar y crear migraciones base con claves, índices y constraints", role: "Backend", estimate: "8h"}
+      - {title: "Implementar rol de aplicación, contexto de tenant y políticas RLS", role: "Backend", estimate: "8h"}
+      - {title: "Crear suite de tests de aislamiento multi-tenant y migraciones", role: "QA", estimate: "8h"}
+      - {title: "Documentar modelo de datos y operación de migraciones", role: "Tech Lead", estimate: "4h"}
+      - {title: "Revisar amenazas de fuga entre tenants", role: "Security", estimate: "4h"}
+    tests:
+      smoke:
+        - "Base de datos arranca, migra y el healthcheck de la API confirma conexión con rol de aplicación."
+      unit:
+        - "Validadores de contexto de tenant rechazan contexto vacío o inválido."
+      integration:
+        - "Test RLS con dos tenants: CRUD permitido en propio tenant y denegado en el otro."
+        - "Migración desde cero y upgrade desde la versión anterior producen el mismo esquema."
+      e2e:
+        - "Flujo API autenticado como usuario del tenant A no lista ni obtiene recursos del tenant B."
+    uat:
+      - case: "PO/Tech Lead revisan una consulta con dos tenants sembrados."
+        expected: "Cada usuario ve solo sus datos y la auditoría registra el acceso."
+      - case: "Se ejecuta la migración en una base limpia y en una copia de la versión previa."
+        expected: "Ambas bases quedan en la misma versión y sin errores."
+
+  - id: US-003
+    title: "Autenticación, sesiones y RBAC con memberships"
+    epic: E1
+    priority: P0
+    estimate_sp: 5
+    requirements: [FR-01, NFR-01]
+    dependencies: [US-002]
+    story: >-
+      Como usuario de la plataforma, quiero autenticarme con sesión segura y permisos resueltos por
+      ámbito para acceder solo a los clientes, proyectos y dispositivos que me corresponden.
+    ac:
+      - "Dado un usuario con membership en un cliente, cuando inicia sesión, entonces su token incluye identidad y ámbitos, y la API resuelve permisos efectivos con mínimo privilegio."
+      - "Dado un usuario sin permiso sobre un recurso, cuando intenta una acción, entonces recibe 403 y el intento queda auditado."
+      - "Dado un administrador de plataforma, cuando cambia de contexto de cliente, entonces el cambio es explícito y queda registrado en auditoría."
+    scope_in:
+      - "Login/logout, refresh de sesión, hash seguro de credenciales y MFA para administradores."
+      - "Roles: superadmin, admin de cliente, admin de proyecto/sitio, operador, técnico, auditor."
+      - "Resolución de memberships y middleware de autorización por recurso."
+    scope_out:
+      - "SSO empresarial/OIDC externo (se deja contrato preparado)."
+      - "Gestión de usuarios de dispositivos (se cubre en US-005)."
+    nfr:
+      - "Tokens con expiración corta y refresh rotativo; secretos fuera del frontend."
+      - "Respuestas de auth sin enumeración de usuarios ni filtración de detalles."
+    tasks:
+      - {title: "Implementar modelo de usuarios, roles y memberships", role: "Backend", estimate: "6h"}
+      - {title: "Implementar login, refresh, logout y MFA para admins", role: "Backend", estimate: "8h"}
+      - {title: "Crear middleware RBAC por tenant/proyecto/sitio/recurso", role: "Backend", estimate: "8h"}
+      - {title: "Probar escenarios de permisos, 401/403 y cambio de contexto", role: "QA", estimate: "6h"}
+      - {title: "Revisar seguridad de sesión y fuerza bruta", role: "Security", estimate: "4h"}
+    tests:
+      smoke:
+        - "Login de usuario demo y acceso a endpoint autenticado responden 200; sin token responde 401."
+      unit:
+        - "Resolución de permisos efectivos para roles y ámbitos solapados."
+      integration:
+        - "Usuario de cliente A no puede operar recursos de cliente B; admin de plataforma requiere contexto explícito."
+      e2e:
+        - "Login, cambio de contexto y logout desde la sesión de API/UI sin filtrar token."
+    uat:
+      - case: "Un admin de cliente invita/consulta usuarios y asigna roles acotados."
+        expected: "Cada usuario ve solo su ámbito y las acciones quedan auditadas."
+      - case: "Un usuario intenta acceder a un dispositivo de otro cliente."
+        expected: "Recibe 403 y no se muestran datos del dispositivo."
+
+  - id: US-004
+    title: "Contratos OpenAPI v1, validación y contract tests"
+    epic: E1
+    priority: P0
+    estimate_sp: 6
+    requirements: [NFR-01, NFR-05]
+    dependencies: [US-001]
+    story: >-
+      Como equipo, quiero contratos OpenAPI v1 versionados y validados automáticamente para que
+      agente, panel y API evolucionen sin romper el protocolo de dispositivos.
+    ac:
+      - "Dado el archivo OpenAPI, cuando corre CI, entonces valida sintaxis, referencias y ejemplos de request/response."
+      - "Dado un cambio incompatible en un endpoint, cuando se abre el PR, entonces el contract test falla y explica la incompatibilidad."
+      - "Dado un endpoint implementado, cuando se ejecuta la suite de contrato, entonces request y response cumplen el esquema publicado."
+    scope_in:
+      - "OpenAPI v1 para enrolamiento, heartbeat, desired-state, state, comandos, screenshots, manifiesto y updates."
+      - "Validación de esquemas, ejemplos y contract tests contra la API."
+      - "Cliente/generador tipado para el panel y el agente."
+    scope_out:
+      - "Contratos de integraciones SambaPOS/Shopify (sprints posteriores)."
+      - "Versionado v2."
+    nfr:
+      - "Cambios incompatibles requieren nueva versión o campo opcional; sin romper agentes desplegados."
+      - "Errores estructurados y códigos HTTP consistentes."
+    tasks:
+      - {title: "Revisar y completar openapi/v1.yaml con esquemas y ejemplos", role: "Tech Lead", estimate: "6h"}
+      - {title: "Configurar lint y validación de OpenAPI en CI", role: "DevOps", estimate: "4h"}
+      - {title: "Implementar contract tests y generación de cliente tipado", role: "Backend", estimate: "8h"}
+      - {title: "Probar compatibilidad y errores de esquema", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "Validación de OpenAPI y contract tests corren en CI y pasan con el contrato actual."
+      unit:
+        - "Validador detecta referencia rota, campo requerido ausente y enum inválido."
+      integration:
+        - "Endpoints de enrolamiento/heartbeat responden conforme al esquema OpenAPI."
+      e2e:
+        - "Un PR con cambio incompatible en un campo requerido es rechazado por el contrato."
+    uat:
+      - case: "Tech Lead y PO revisan que los contratos cubren el flujo de enrolamiento, heartbeat y comandos v1."
+        expected: "No faltan operaciones ni campos para el MVP del agente."
+      - case: "Se genera el cliente tipado y se consume un endpoint de prueba."
+        expected: "El cliente compila y la llamada cumple el contrato."

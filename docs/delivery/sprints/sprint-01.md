@@ -1,0 +1,91 @@
+# Sprint S1 — Enrolamiento, agente mínimo y comandos firmados
+
+> **Estado:** Plan tentativo de backlog — **NO INICIADO**.  
+> **Gate de auditoría (2026-12-20):** **RECHAZADO** — ver [checklist del gate](sprint-01-gate.md).  
+> **Regla:** ningún sprint se inicia, cierra o pasa al siguiente hasta que el Sprint Gate esté aprobado por PO, Tech Lead y QA (`AGENTS.md`, `docs/delivery/README.md`).
+
+## 1. Datos del sprint
+
+- **ID:** S1
+- **Calendario:** Semanas 2–3 (10 días hábiles)
+- **Duración:** 10 días hábiles
+- **Capacidad:** 32 SP
+- **Comprometido:** 32 SP
+- **Buffer:** 0 SP
+- **Dependencias:** S0
+- **Estado:** No iniciado (plan tentativo) — todas las historias en `Backlog`.
+- **Artefactos:** [Backlog](../backlog.md) · [Backlog YAML](../backlog/sprint-01.yaml) · [Set de pruebas](../qa/sprint-01/README.md) · [UAT](../uat/sprint-01.md) · [Gate](sprint-01-gate.md)
+
+## 2. Objetivo
+
+Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Windows/Linux y operar comandos firmados screenshot/reboot con auditoría.
+
+## 3. Alcance comprometido
+
+| Historia | Título | Épica | Prioridad | SP | Dependencias | Estado |
+|---|---|---|---|---|---|---|
+| [US-005](../user-stories/US-005.md) | Enrolamiento one-time y tokens de dispositivo | E2 | P0 | 5 | US-002, US-003, US-004 | Backlog |
+| [US-006](../user-stories/US-006.md) | Agente Go base multiplataforma con heartbeat y journal | E3 | P0 | 8 | US-004, US-005 | Backlog |
+| [US-007](../user-stories/US-007.md) | Comandos firmados, outbox idempotente y auditoría | E4 | P0 | 8 | US-002, US-004, US-006 | Backlog |
+| [US-008](../user-stories/US-008.md) | Ejecución screenshot y reboot en Windows/Linux | E3 | P0 | 6 | US-006, US-007 | Backlog |
+| [US-009](../user-stories/US-009.md) | Panel de dispositivos, estados y piloto 1–2 equipos | E5 | P0 | 5 | US-003, US-005, US-006, US-008 | Backlog |
+
+**Total:** 32 SP de 32 SP de capacidad (buffer 0 SP).
+
+## 4. Fuera de alcance del sprint
+
+- Todo el trabajo asignado a sprints posteriores en el backlog tentativo.
+- Cualquier ítem marcado como `scope_out` en las historias del sprint (ver cada US).
+- Cambios no relacionados con las historias comprometidas (van a otra historia/task/PR).
+
+## 5. Capacidad y calendario
+
+- Calendario: Semanas 2–3 (10 días hábiles); 10 días hábiles.
+- Capacidad planificada: 32 SP; comprometido 32 SP; buffer 0 SP.
+- Composición del equipo y disponibilidad real: pendientes de confirmación por PO + Tech Lead.
+- La capacidad no se compensa con trabajo del sprint siguiente; correcciones del gate se hacen dentro del sprint.
+
+## 6. Dependencias
+
+- Dependencias de sprint: S0.
+- US-005: US-002, US-003, US-004.
+- US-006: US-004, US-005.
+- US-007: US-002, US-004, US-006.
+- US-008: US-006, US-007.
+- US-009: US-003, US-005, US-006, US-008.
+
+## 7. Riesgos y mitigaciones
+
+- Session 0/1 en Windows y Wayland en Linux pueden impedir screenshot; debe fallar limpio y reportar capability.
+- Reinicio durante pruebas: usar VMs/equipos de piloto y ventana acordada.
+- **Riesgo de secuencia:** si el gate del sprint anterior no está aprobado, este sprint no inicia; no se admite waiver.
+
+## 8. Plan de pruebas
+
+- Enfoque: Unit de firma/idempotencia y backoff; integration de enrolamiento, outbox y estados; e2e de enrolar→heartbeat→screenshot/reboot; smoke de agente y panel.
+- Plan detallado y estado de ejecución: [qa/sprint-01/README.md](../qa/sprint-01/README.md).
+- Estado actual: **planificado, 0 pruebas ejecutadas** (sin código, sin commit, sin entorno).
+- Casos smoke: 5
+- Casos unit: 5
+- Casos integration: 6
+- Casos e2e: 5
+
+## 9. UAT
+
+- Enfoque: Piloto en 1–2 equipos: enrolar, ver estado online, ejecutar screenshot/reboot y revisar auditoría; código inválido/vencido falla limpio.
+- Lista de casos y firmas: [uat/sprint-01.md](../uat/sprint-01.md).
+- Casos: 10; estado: **NO EJECUTADA / SIN FIRMA**.
+
+## 10. Estado DoR / DoD
+
+- **DoR:** checklist documental preparada por historia; **no cumplida** (faltan firmas PO + Tech Lead, datos/entorno de prueba y desbloqueo de gates previos).
+- **DoD:** checklist preparada; **no cumplida** (sin implementación, code review, pruebas, staging ni UAT).
+- Ninguna historia está `Ready`, `Verified`, `UAT` ni `Done`; todas permanecen en `Backlog`.
+
+## 11. Criterios de salida y gate
+
+- Todos los artefactos del sprint completos, actualizados y aprobados por PO / Tech Lead / QA.
+- Smoke, unit, integration y e2e 100% verdes con evidencia reproducible (commit, entorno, comando, conteos).
+- DoD cumplida por historia; UAT ejecutada y firmada por PO/cliente; sin P0/P1 abiertos.
+- Checklist completo: [sprint-01-gate.md](sprint-01-gate.md).
+- Resultado de auditoría actual: **RECHAZADO**.

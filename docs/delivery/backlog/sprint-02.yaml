@@ -1,0 +1,194 @@
+sprint:
+  id: S2
+  number: 2
+  name: "Consolas multi-tenant, auditoría y bootstrap remoto"
+  calendar: "Semanas 4–5 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 28
+  goal: "Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grupos y acciones masivas, auditoría/reportes y bootstrapper desatendido con acceso remoto verificado."
+  test_focus: "Tests de aislamiento cross-tenant, expansión de acciones masivas, auditoría de extremo a extremo y pruebas del bootstrapper en VMs limpias Windows/Linux."
+  uat_focus: "PO/cliente validan consola central y consola cliente; operador ejecuta acción masiva y revisa auditoría; soporte valida acceso por Tailscale sin puertos públicos."
+  dependencies: [S1]
+  risks:
+    - "Un fallo de autorización por recurso puede exponer datos entre clientes; cubrir con pruebas negativas."
+    - "RDP Wrapper/XRDP dependen de versión/entorno; documentar alternativas y no usarlos como única vía."
+stories:
+  - id: US-010
+    title: "Consola central de plataforma y cambio de contexto auditado"
+    epic: E5
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-01, FR-02, NFR-04, NFR-08]
+    dependencies: [US-003, US-009]
+    story: >-
+      Como superadmin de plataforma, quiero una consola central con vista global de la flota y
+      cambio explícito de contexto para operar cualquier cliente sin romper el aislamiento ni la auditoría.
+    ac:
+      - "Dado un superadmin, cuando abre la consola, entonces ve la flota global agrupada por cliente/proyecto/sitio y puede filtrar sin cargar datos de más."
+      - "Dado un superadmin, cuando selecciona un cliente/proyecto/sitio, entonces el contexto se establece de forma explícita, se refleja en las consultas y el cambio queda auditado."
+      - "Dado un superadmin, cuando crea o edita un cliente/proyecto/sitio, entonces la operación se valida, se aplica en su tenant y queda auditada."
+    scope_in:
+      - "API y UI de clientes/proyectos/sitios para plataforma."
+      - "Selector de contexto y vista global de dispositivos."
+      - "Auditoría de cambio de contexto y operaciones de tenant."
+    scope_out:
+      - "Consola cliente completa (US-011)."
+      - "Facturación o gestión comercial de planes."
+    nfr:
+      - "La vista global no debe permitir mutaciones accidentales sin contexto explícito."
+      - "Paginación, filtros y rendimiento adecuados para flota inicial."
+    tasks:
+      - {title: "Implementar API de tenants y contexto explícito con RLS", role: "Backend", estimate: "8h"}
+      - {title: "Implementar UI de consola central, filtros y selector de contexto", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar auditoría de cambio de contexto y CRUD de tenants", role: "Backend", estimate: "4h"}
+      - {title: "Probar aislamiento, cambio de contexto y permisos de superadmin", role: "QA", estimate: "6h"}
+      - {title: "Documentar operación y modelo de roles de plataforma", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Superadmin inicia sesión, ve la flota global y cambia de contexto sin errores."
+      unit:
+        - "Validación de contexto obligatorio para operaciones de tenant."
+      integration:
+        - "Consultas con contexto de cliente A no devuelven recursos de cliente B."
+      e2e:
+        - "Superadmin cambia de cliente, ve sus dispositivos y el cambio aparece en auditoría."
+    uat:
+      - case: "PO revisa la vista global y cambia entre dos clientes demo."
+        expected: "Los datos cambian correctamente y cada cambio queda auditado."
+      - case: "Se intenta una operación sin contexto explícito."
+        expected: "La API la rechaza o exige selección previa."
+
+  - id: US-011
+    title: "Consola por cliente con gestión de usuarios y control directo"
+    epic: E5
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-01, FR-02, NFR-01, NFR-08]
+    dependencies: [US-002, US-003, US-010]
+    story: >-
+      Como administrador de un cliente, quiero una consola acotada a mi organización para gestionar
+      proyectos, sitios, dispositivos y usuarios, y operar mis pantallas con permisos por rol.
+    ac:
+      - "Dado un admin de cliente, cuando entra a su consola, entonces solo ve proyectos, sitios, dispositivos y usuarios de su cliente."
+      - "Dado un admin de cliente, cuando crea o edita un proyecto/sitio/dispositivo, entonces la operación queda dentro de su tenant y auditada."
+      - "Dado un operador de pantalla, cuando abre el detalle de un dispositivo de su ámbito, entonces puede ver estado y ejecutar solo comandos permitidos; no puede gestionar usuarios ni otros clientes."
+    scope_in:
+      - "CRUD de proyectos/sitios/dispositivos con filtros por ámbito."
+      - "Gestión de memberships/roles del cliente y matriz de permisos."
+      - "Vista de detalle de dispositivo con consola de comandos acotada."
+    scope_out:
+      - "Personalización de marca/white-label."
+      - "Portal público de clientes."
+    nfr:
+      - "Toda consulta y mutación pasa por autorización por recurso además de RLS."
+      - "UI comprensible para usuario no técnico; estados vacíos y errores claros."
+    tasks:
+      - {title: "Implementar API scoped de proyectos, sitios, dispositivos y memberships", role: "Backend", estimate: "8h"}
+      - {title: "Implementar UI de consola cliente y detalle de dispositivo", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar matriz de permisos por rol y ámbito", role: "Backend", estimate: "6h"}
+      - {title: "Probar aislamiento cross-tenant y permisos por rol", role: "QA", estimate: "8h"}
+      - {title: "Revisar autorización por recurso y escalada de privilegios", role: "Security", estimate: "4h"}
+    tests:
+      smoke:
+        - "Admin de cliente inicia sesión y ve su consola con proyectos y dispositivos."
+      unit:
+        - "Resolución de permisos para operador, técnico, admin y auditor en su ámbito."
+      integration:
+        - "Admin de cliente A no puede leer ni modificar recursos de cliente B; operador no puede gestionar usuarios."
+      e2e:
+        - "Admin crea proyecto/sitio, invita operador, operador envía comando permitido y ve resultado."
+    uat:
+      - case: "Cliente demo usa su consola para crear un sitio y asignar un dispositivo."
+        expected: "Todo queda dentro de su tenant y visible solo para sus usuarios."
+      - case: "Operador intenta una acción destructiva sin permiso."
+        expected: "Recibe 403 con mensaje claro y queda auditoría."
+
+  - id: US-012
+    title: "Grupos, tags, acciones masivas, auditoría y reportes base"
+    epic: E4
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-08, FR-12, FR-13, NFR-03, NFR-04]
+    dependencies: [US-007, US-010, US-011]
+    story: >-
+      Como operador, quiero agrupar dispositivos por tags/grupos, lanzar acciones masivas con el
+      mismo pipeline firmado y consultar auditoría/reportes para operar la flota sin comandos ciegos.
+    ac:
+      - "Dado un conjunto de dispositivos, cuando creo un grupo o asigno un tag, entonces puedo filtrar y seleccionar targets por cliente/proyecto/sitio/grupo/tag."
+      - "Dado un comando masivo, cuando se envía, entonces se expande a targets individuales firmados, cada uno con su resultado y estado, sin shell broadcast."
+      - "Dado un rango de fechas y filtros, cuando consulto auditoría o reportes, entonces veo actor, tenant, recurso, comando/resultado y puedo exportar la evidencia."
+    scope_in:
+      - "Grupos/tags y filtros de selección."
+      - "Expansión de acciones masivas con reporte por dispositivo y reintentos acotados."
+      - "Consulta de auditoría, filtros, paginación y exportación CSV/JSON; reportes base de estado y comandos."
+    scope_out:
+      - "Dashboards avanzados y alertas (Sprint 7)."
+      - "Orquestación de workflows."
+    nfr:
+      - "Una acción masiva no debe bloquear la API; se procesa por outbox y reporta progreso."
+      - "Exportaciones acotadas y auditadas; sin datos de otros tenants."
+    tasks:
+      - {title: "Crear modelo/API de grupos y tags", role: "Backend", estimate: "6h"}
+      - {title: "Implementar expansión de acciones masivas y reporte por target", role: "Backend", estimate: "8h"}
+      - {title: "Implementar consulta de auditoría y reportes base con export", role: "Backend", estimate: "8h"}
+      - {title: "Implementar UI de selección masiva, auditoría y reportes", role: "Frontend", estimate: "8h"}
+      - {title: "Probar fallos parciales, duplicados y aislamiento de exportaciones", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "Crear grupo, seleccionar dos dispositivos y enviar screenshot masivo con resultado por dispositivo."
+      unit:
+        - "Expansión de targets elimina duplicados y respeta filtros de tenant/permiso."
+      integration:
+        - "Si un dispositivo falla o está offline, los demás reciben el comando y el fallo queda reportado sin reintento infinito."
+      e2e:
+        - "Operador lanza acción masiva, ve progreso por dispositivo y descarga auditoría filtrada."
+    uat:
+      - case: "Operador crea un grupo con dos equipos y envía una acción masiva."
+        expected: "Cada equipo tiene su comando y resultado; no hay duplicados."
+      - case: "Auditoría muestra la acción completa y se exporta."
+        expected: "Incluye actor, tenant, targets, timestamps y resultados."
+
+  - id: US-013
+    title: "Bootstrapper desatendido y verificación de acceso remoto"
+    epic: E3
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-09, NFR-01, NFR-06]
+    dependencies: [US-006, US-009]
+    story: >-
+      Como técnico de soporte, quiero un bootstrapper idempotente para Windows y Linux que
+      aprovisione usuario de soporte y verifique Tailscale/SSH/escritorio remoto sin exponer puertos públicos.
+    ac:
+      - "Dado un equipo limpio con secretos inyectados en runtime, cuando ejecuto el bootstrapper, entonces crea/valida usuario de soporte, instala/valida Tailscale, SSH y escritorio remoto según SO, y reporta estado al central."
+      - "Dado el bootstrapper ejecutado dos veces, cuando se repite, entonces no duplica usuarios, servicios ni reglas y mantiene el estado deseado."
+      - "Dado el equipo configurado, cuando se prueba acceso, entonces SSH/escritorio responden por IP Tailscale y no hay puertos públicos abiertos a LAN/Internet."
+    scope_in:
+      - "Scripts idempotentes Windows (PowerShell) y Linux (Bash) con inyección de secretos."
+      - "Verificación de Tailscale, SSH, RDP nativo/RDP Wrapper/xrdp/RustDesk según caso."
+      - "Reporte de estado al central y runbook de rollback/diagnóstico."
+    scope_out:
+      - "Desarrollar o modificar Tailscale, RustDesk, RDP Wrapper o xrdp."
+      - "HelpDesk de tickets."
+    nfr:
+      - "Cero secretos hardcodeados en repo/scripts; logs sin contraseñas ni auth keys."
+      - "El acceso remoto es independiente del player: si falla, el player sigue operando."
+    tasks:
+      - {title: "Diseñar contrato de secretos runtime y estados del bootstrap", role: "Security", estimate: "4h"}
+      - {title: "Implementar bootstrapper Windows y Linux idempotente", role: "Agent", estimate: "8h"}
+      - {title: "Implementar verificación de servicios y reporte al central", role: "Agent", estimate: "6h"}
+      - {title: "Probar en VMs limpias, reinicio y ejecución repetida", role: "QA", estimate: "8h"}
+      - {title: "Documentar runbook de soporte, rollback y alternativas RDP", role: "Tech Lead", estimate: "4h"}
+    tests:
+      smoke:
+        - "Bootstrapper en VM Windows/Linux termina con resumen de estado y reporte al central."
+      unit:
+        - "Validación de parámetros/secretos y funciones de verificación de servicios."
+      integration:
+        - "Reejecutar bootstrapper no duplica usuario/servicio; fallo de un paso deja diagnóstico sin abrir puertos."
+      e2e:
+        - "Desde un PC de soporte se entra por SSH/RDP usando IP Tailscale y el firewall no expone puertos públicos."
+    uat:
+      - case: "Soporte aprovisiona una VM Windows y una Linux y accede por Tailscale."
+        expected: "Acceso funcional, servicios levantan tras reinicio y estado reportado."
+      - case: "Se ejecuta el bootstrapper por segunda vez."
+        expected: "Sin duplicados ni cambios inesperados; logs sin secretos."

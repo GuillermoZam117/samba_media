@@ -1,0 +1,200 @@
+sprint:
+  id: S4
+  number: 4
+  name: "Player web kiosco, offline y operación de reproducción"
+  calendar: "Semanas 8–9 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 28
+  goal: "Reproducir contenido publicado en un player web kiosco con caché atómica, fallback offline, telemetría y rollback de contenido en 2–3 equipos piloto."
+  test_focus: "Unit de validación de manifiesto/hash y resolución de modos; integration de caché atómica, slots y telemetría; e2e de publicar→reproducir→offline→reconectar→rollback en navegador kiosco."
+  uat_focus: "Operador publica una playlist (imágenes/URL), verifica reproducción en 2–3 equipos, corta la red y comprueba fallback, y ejecuta rollback con evidencia."
+  dependencies: [S3]
+  risks:
+    - "La reproducción de vídeo/URL y el almacenamiento en caché varían por navegador/OS; validar en Windows y Linux reales."
+    - "Un caché mal invalidado puede servir contenido viejo; usar slots active/previous, hash y verificación de firma."
+    - "Sin agente robusto (S5) el player depende del arranque simple de S1; el piloto debe documentar límites y no prometer OTA completo."
+stories:
+  - id: US-018
+    title: "Player web kiosco: modos URL, slides y mixto con caché atómica"
+    epic: E7
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-06, NFR-02, NFR-06, NFR-08]
+    dependencies: [US-015, US-016, US-017]
+    story: >-
+      Como operador de contenido, quiero un player web en modo kiosco que reproduzca URL, slides o
+      contenido mixto desde un manifiesto firmado y que mantenga la última versión válida en caché
+      cuando falle la red.
+    ac:
+      - "Dado un manifiesto publicado compatible, cuando el player inicia en modo URL, slides o mixto, entonces descarga los medios a caché local verificando sha256 y firma, y activa el contenido de forma atómica."
+      - "Dado un fallo de red o un manifiesto inválido, cuando el player no puede actualizar, entonces conserva la última versión válida y sigue reproduciendo sin pantalla en blanco."
+      - "Dado un dispositivo sin contenido válido, cuando arranca, entonces muestra una pantalla de espera configurable y reintenta con backoff y jitter."
+    scope_in:
+      - "Aplicación web del player con modos URL, slides y mixto (imágenes, vídeo y URL como slide)."
+      - "Descarga de medios, verificación de hash/firma y activación atómica de caché local."
+      - "Fallback offline, pantalla de espera y watchdog de reproducción."
+    scope_out:
+      - "Editor visual de diseño libre (S3)."
+      - "Transcodificación de vídeo o CDN de producción."
+      - "Aplicación nativa de escritorio."
+    nfr:
+      - "Reproducción fluida 1080p sin bloquear la UI; uso de caché acotado con limpieza LRU."
+      - "Sin secretos en almacenamiento del navegador; contenido validado antes de mostrarse."
+      - "Accesible por teclado y con contraste adecuado en pantalla de espera."
+    tasks:
+      - {title: "Implementar shell del player y modos URL/slides/mixto", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar descarga, verificación hash/firma y caché atómica", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar fallback offline, pantalla de espera y watchdog", role: "Frontend", estimate: "6h"}
+      - {title: "Probar modos, caché, fallback y consumo en navegador kiosco", role: "QA", estimate: "6h"}
+      - {title: "Documentar operación del player y límites por navegador/OS", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Player arranca en modo kiosco con un manifiesto publicado y muestra la primera diapositiva."
+      unit:
+        - "Validación de manifiesto/hash rechaza paquetes alterados; resolución de modos URL/slides/mixto es determinista."
+      integration:
+        - "Fallo durante la descarga no corrompe la versión previa en caché; el player sigue reproduciendo."
+      e2e:
+        - "Publicar playlist con dos imágenes y una URL, reproducir en player, cortar la red y verificar continuidad offline."
+    uat:
+      - case: "Operador publica una playlist con dos imágenes y una URL y la muestra en un equipo piloto."
+        expected: "El player reproduce el contenido en orden y sin intervención manual."
+      - case: "Se desconecta la red del equipo piloto durante la reproducción."
+        expected: "El player sigue mostrando la última versión válida y no queda en blanco."
+
+  - id: US-019
+    title: "Telemetría de reproducción, proof-of-play y comandos de player"
+    epic: E7
+    priority: P0
+    estimate_sp: 7
+    requirements: [FR-06, FR-07, FR-12, NFR-05]
+    dependencies: [US-007, US-018]
+    story: >-
+      Como operador, quiero ver qué reproduce cada pantalla, tener un registro de proof-of-play y
+      poder iniciar, reiniciar, cargar contenido o consultar el estado del player mediante comandos
+      firmados.
+    ac:
+      - "Dado un player reproduciendo, cuando cambia la diapositiva o ocurre un error, entonces reporta estado, diapositiva actual, versión de contenido y errores al central sin bloquear la reproducción."
+      - "Dado un comando firmado start_player, restart_player, load_content o get_player_state, cuando el agente lo entrega al player, entonces se ejecuta de forma idempotente y reporta resultado."
+      - "Dado un periodo de reproducción, cuando consulto proof-of-play, entonces existe un registro con timestamps, dispositivo y contenido para reportes."
+    scope_in:
+      - "Telemetría del player por heartbeat y reporte de estado/diff."
+      - "Almacenamiento y consulta básica de proof-of-play con retención configurable."
+      - "Comandos de player v1 vía agente con idempotencia y auditoría."
+    scope_out:
+      - "Analítica avanzada de audiencia o atribución publicitaria."
+      - "Control de Chrome por debugger/teclado remoto."
+    nfr:
+      - "Reportes en lote/diff para no saturar la red; reintentos con backoff."
+      - "Retención de proof-of-play configurable y sin datos personales innecesarios."
+    tasks:
+      - {title: "Implementar reporte de estado/telemetría del player", role: "Frontend", estimate: "6h"}
+      - {title: "Crear tablas/API de proof-of-play y retención", role: "Backend", estimate: "6h"}
+      - {title: "Implementar comandos start/restart/load_content/get_player_state en agente y player", role: "Agent", estimate: "8h"}
+      - {title: "Probar idempotencia, reporte y consulta de proof-of-play", role: "QA", estimate: "6h"}
+      - {title: "Documentar contrato de telemetría y comandos de player", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Player reproduciendo reporta diapositiva actual y versión de contenido al central."
+      unit:
+        - "Coalescencia/debounce de eventos y validación de payload de telemetría."
+      integration:
+        - "Enviar dos veces restart_player no reinicia dos veces; el resultado queda auditado."
+      e2e:
+        - "Operador consulta estado del player, envía restart_player y ve el nuevo estado y proof-of-play."
+    uat:
+      - case: "Operador abre el detalle del dispositivo y ve la diapositiva actual y última versión reproducida."
+        expected: "La información coincide con lo mostrado en la pantalla del piloto."
+      - case: "Operador reinicia el player desde la consola."
+        expected: "El player reinicia una sola vez y vuelve a reportar estado."
+
+  - id: US-020
+    title: "Slots active/previous, healthcheck y rollback automático de contenido"
+    epic: E7
+    priority: P0
+    estimate_sp: 7
+    requirements: [FR-06, NFR-02, NFR-06]
+    dependencies: [US-018, US-019]
+    story: >-
+      Como operador, quiero que el player active contenido en slots y vuelva automáticamente a la
+      versión anterior si la nueva falla, para no dejar pantallas en blanco por una publicación
+      defectuosa.
+    ac:
+      - "Dado una nueva versión descargada, cuando se activa en el slot inactivo, entonces el player ejecuta healthcheck (render y proof-of-play reciente) y solo la promueve si pasa."
+      - "Dado que la nueva versión falla al iniciar o no reporta salud dentro del timeout, cuando se agota el tiempo, entonces restaura el slot previous, reporta rolled_back y conserva la reproducción."
+      - "Dado un manifiesto con versión menor a la instalada, cuando no es un rollback explícito firmado por el servidor, entonces el player lo rechaza con DOWNGRADE_RECHAZADO."
+    scope_in:
+      - "Gestión de slots active/previous de contenido con activación atómica."
+      - "Healthcheck del player y rollback automático con reporte al central."
+      - "Anti-downgrade y extracción segura de paquetes (sin path traversal/symlinks, límites de tamaño)."
+    scope_out:
+      - "Self-update del binario del agente (US-023, S5)."
+      - "Edición o corrección automática del contenido defectuoso."
+    nfr:
+      - "Cambio de slot atómico; sin dejar archivos corruptos ni mezclar versiones."
+      - "Timeouts de healthcheck acotados y configurables por política."
+    tasks:
+      - {title: "Implementar gestor de slots active/previous y activación atómica", role: "Frontend", estimate: "6h"}
+      - {title: "Implementar healthcheck, timeout y rollback automático", role: "Frontend", estimate: "6h"}
+      - {title: "Implementar anti-downgrade y extracción segura de paquetes", role: "Backend", estimate: "4h"}
+      - {title: "Probar fallo de healthcheck, downgrade y rollback", role: "QA", estimate: "6h"}
+      - {title: "Documentar estados de contenido y política de rollback", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Publicar una nueva versión compatible y verificar que el player promueve el slot activo."
+      unit:
+        - "Selección de slot inactivo, comparación de versiones y rechazo de rutas inseguras."
+      integration:
+        - "Healthcheck fallido revierte a previous y reporta rolled_back; downgrade no firmado se rechaza."
+      e2e:
+        - "Publicar versión defectuosa, observar rollback automático a la versión anterior y auditoría."
+    uat:
+      - case: "Operador publica una actualización de contenido y confirma la nueva versión en pantalla."
+        expected: "El player la activa y reporta la revisión aplicada."
+      - case: "Se publica una versión defectuosa en el piloto."
+        expected: "El player vuelve solo a la versión anterior y reporta el rollback."
+
+  - id: US-021
+    title: "Piloto de player en 2–3 equipos con offline, reconexión y rollback"
+    epic: E7
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-05, FR-06, NFR-02, NFR-06]
+    dependencies: [US-016, US-019, US-020]
+    story: >-
+      Como Product Owner, quiero validar el player en 2–3 equipos reales con contenido, corte de
+      red, reconexión y rollback para demostrar que el flujo de contenido es operable antes de
+      escalar.
+    ac:
+      - "Dado 2–3 equipos piloto (Windows/Linux) con agente y player, cuando se publica contenido compatible, entonces lo reciben y reproducen con evidencia registrada."
+      - "Dado un corte de red de al menos 5 minutos, cuando el central no responde, entonces el player continúa con la última versión válida y al reconectar sincroniza estado sin duplicados."
+      - "Dado un rollback desde el panel, cuando se ejecuta en el piloto, entonces todos los equipos vuelven a la versión anterior y queda evidencia y auditoría."
+    scope_in:
+      - "Preparación y ejecución del piloto en 2–3 equipos/VMs con matriz Windows/Linux."
+      - "Evidencia de reproducción, offline, reconexión y rollback."
+      - "Runbook del piloto y registro de lecciones."
+    scope_out:
+      - "Despliegue a flota completa o alta disponibilidad."
+      - "OTA A/B del agente (S5)."
+    nfr:
+      - "Pruebas reproducibles con pasos, timestamps y evidencia visual/log."
+      - "Sin cambios no documentados en los equipos piloto."
+    tasks:
+      - {title: "Preparar equipos/VMs piloto con agente y player", role: "QA", estimate: "6h"}
+      - {title: "Ejecutar escenarios de publicación, offline, reconexión y rollback", role: "QA", estimate: "8h"}
+      - {title: "Documentar evidencia, defectos y lecciones del piloto", role: "PO", estimate: "4h"}
+      - {title: "Revisar resultados y aprobar continuidad del piloto", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Los 2–3 equipos piloto aparecen online y reproducen el contenido publicado."
+      unit:
+        - "Validación del checklist de compatibilidad de versión/entorno del piloto."
+      integration:
+        - "Corte de red y reconexión: estado sincronizado sin duplicar comandos ni versiones."
+      e2e:
+        - "Flujo completo publicar→reproducir→offline→reconectar→rollback en equipos piloto."
+    uat:
+      - case: "PO/operador revisa la reproducción en 2–3 equipos piloto."
+        expected: "Todos muestran el contenido esperado y el panel refleja su estado."
+      - case: "Se ejecuta rollback y se revisa la evidencia."
+        expected: "Los equipos vuelven a la versión anterior y la auditoría lo demuestra."

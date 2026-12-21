@@ -1,0 +1,151 @@
+sprint:
+  id: S6
+  number: 6
+  name: "Kiosco satélite SambaPOS: despliegue, diagnóstico y rollback"
+  calendar: "Semanas 12–13 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 24
+  goal: "Orquestar el despliegue, configuración, salud, diagnóstico de impresión/ticket y rollback del kiosco satélite SambaPOS desde el panel y el agente, sin duplicar el menú ni procesar pagos."
+  test_focus: "Unit de validación de configuración y allowlist; integration de despliegue, salud y diagnóstico; e2e de desplegar→configurar→diagnosticar→rollback en un entorno SambaPOS de prueba."
+  uat_focus: "Técnico y PO validan despliegue y configuración del kiosco en un equipo de prueba, diagnostican una impresora caída y ejecutan rollback."
+  dependencies: [S5]
+  risks:
+    - "La versión/API de SambaPOS varía por instalación; el adaptador debe basarse en contrato/configuración documentada y fallar limpio."
+    - "Un diagnóstico mal diseñado podría reenviar órdenes o tickets; las consultas son de solo lectura por defecto."
+    - "Credenciales de SambaPOS deben venir de secretos runtime, nunca del repositorio ni de la UI."
+stories:
+  - id: US-026
+    title: "Despliegue y configuración del kiosco satélite SambaPOS"
+    epic: E9
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-10, NFR-01, NFR-06]
+    dependencies: [US-007, US-022]
+    story: >-
+      Como técnico de soporte, quiero desplegar y configurar el kiosco satélite de SambaPOS desde
+      el central mediante comandos firmados, con validación de parámetros, configuración previa
+      respaldada y rollback del artefacto.
+    ac:
+      - "Dado un dispositivo elegible con SambaPOS configurado, cuando el operador despliega el artefacto del kiosco con entidad, departamento, tipo de ticket, impresora y terminal, entonces el agente lo instala/actualiza y reporta versión y estado."
+      - "Dado un comando de configuración firmado, cuando el agente lo aplica, entonces valida allowlist y parámetros, guarda la configuración previa y audita el cambio."
+      - "Dado un despliegue fallido o versión incompatible, cuando falla la verificación, entonces conserva la versión previa y reporta el error sin duplicar pedidos ni tickets."
+    scope_in:
+      - "Contrato y comandos tipados de despliegue/configuración del kiosco."
+      - "Adaptador del agente para instalar/actualizar el artefacto y aplicar configuración."
+      - "Respaldo de configuración previa, verificación y auditoría."
+    scope_out:
+      - "Modificar SambaPOS, procesar pagos o duplicar el menú."
+      - "Gestión de licencias de SambaPOS."
+    nfr:
+      - "Secretos por runtime/gestor de secretos; sin credenciales en repo, UI o logs."
+      - "Sin reenviar órdenes ni duplicar tickets durante despliegue/configuración."
+    tasks:
+      - {title: "Definir contrato de despliegue/configuración y allowlist SambaPOS", role: "Tech Lead", estimate: "6h"}
+      - {title: "Implementar comandos y API de despliegue/configuración", role: "Backend", estimate: "6h"}
+      - {title: "Implementar adaptador del agente para instalar/configurar el kiosco", role: "Agent", estimate: "8h"}
+      - {title: "Implementar respaldo de configuración previa, verificación y auditoría", role: "Agent", estimate: "4h"}
+      - {title: "Probar despliegue, configuración inválida y fallo de versión", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "Desplegar el kiosco en una VM de prueba con SambaPOS y verificar versión reportada."
+      unit:
+        - "Validación de parámetros/allowlist y comparación de versión del artefacto."
+      integration:
+        - "Configuración inválida no altera la previa; fallo de despliegue conserva versión anterior."
+      e2e:
+        - "Técnico despliega, configura entidad/terminal y verifica estado desde el panel."
+    uat:
+      - case: "Técnico despliega y configura el kiosco en un equipo de prueba."
+        expected: "El kiosco queda operativo y el panel muestra versión y configuración."
+      - case: "Se intenta configurar con un departamento inexistente."
+        expected: "La operación falla limpio, no cambia la configuración previa y queda auditada."
+
+  - id: US-027
+    title: "Salud, diagnóstico de impresión/ticket y rollback del kiosco"
+    epic: E9
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-10, FR-12, NFR-02]
+    dependencies: [US-026]
+    story: >-
+      Como operador, quiero monitorear la salud del kiosco SambaPOS, diagnosticar problemas de
+      impresión/ticket sin reenviar órdenes y poder hacer rollback verificado a la versión anterior.
+    ac:
+      - "Dado un kiosco desplegado, cuando el agente consulta salud, entonces reporta versión, proceso/servicio, conectividad con SambaPOS y estado de impresión sin bloquear el kiosco."
+      - "Dado un fallo de impresión o ticket, cuando el operador ejecuta diagnóstico, entonces obtiene estado de impresora/cola/errores y recomendaciones sin reenviar órdenes duplicadas."
+      - "Dado un rollback ordenado, cuando se ejecuta, entonces vuelve la versión anterior del kiosco/configuración y se verifica salud y auditoría."
+    scope_in:
+      - "Health checks del kiosco y reporte al panel."
+      - "Diagnóstico de solo lectura de impresión/ticket y errores comunes."
+      - "Rollback verificado de artefacto/configuración con auditoría."
+    scope_out:
+      - "Reimpresión automática de órdenes o soporte de impresoras no documentadas."
+      - "Procesamiento de pagos o datos de tarjeta."
+    nfr:
+      - "Diagnóstico de solo lectura por defecto; sin exponer datos de pago."
+      - "Timeouts acotados para no colgar el agente ni el kiosco."
+    tasks:
+      - {title: "Implementar health checks y telemetría del kiosco", role: "Agent", estimate: "6h"}
+      - {title: "Implementar diagnóstico de impresión/ticket de solo lectura", role: "Agent", estimate: "8h"}
+      - {title: "Implementar rollback verificado de kiosco/configuración", role: "Agent", estimate: "6h"}
+      - {title: "Implementar API/reportes de estado y diagnóstico", role: "Backend", estimate: "4h"}
+      - {title: "Probar impresora caída, rollback y ausencia de duplicados", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "El estado de salud del kiosco aparece en el panel con versión y conectividad."
+      unit:
+        - "Parser de estados/errores de impresión y validación de recomendaciones."
+      integration:
+        - "Impresora caída reporta error sin reenviar órdenes; rollback restaura versión y salud."
+      e2e:
+        - "Simular fallo de impresión, ejecutar diagnóstico y luego rollback con verificación."
+    uat:
+      - case: "Operador revisa el diagnóstico con la impresora desconectada."
+        expected: "El panel muestra la causa probable sin duplicar tickets."
+      - case: "Operador ejecuta rollback del kiosco."
+        expected: "La versión anterior queda activa y saludable con auditoría."
+
+  - id: US-028
+    title: "Panel de kiosco SambaPOS y runbook de operación"
+    epic: E9
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-10, FR-12, NFR-08]
+    dependencies: [US-011, US-026, US-027]
+    story: >-
+      Como operador de tienda, quiero una vista de kiosco SambaPOS en el panel para ver despliegues,
+      salud y diagnóstico, y ejecutar despliegue o rollback según mi permiso con confirmación y
+      auditoría.
+    ac:
+      - "Dado un operador con permiso, cuando abre el panel de kiosco, entonces ve despliegues, versión, salud, configuración y diagnóstico por dispositivo."
+      - "Dado un kiosco con error, cuando el panel muestra el diagnóstico, entonces el operador puede desplegar o hacer rollback según permiso con confirmación y auditoría."
+      - "Dado un kiosco sin configurar, cuando se intenta desplegar, entonces el panel muestra los requisitos faltantes antes de confirmar."
+    scope_in:
+      - "API y UI de kiosco: estado, configuración, diagnóstico y acciones permitidas."
+      - "Permisos por rol, confirmaciones y enlaces a auditoría."
+      - "Runbook de operación del kiosco SambaPOS."
+    scope_out:
+      - "HelpDesk/tickets y facturación."
+      - "Edición del menú de SambaPOS."
+    nfr:
+      - "Accesible por teclado; mensajes claros; sin secretos ni datos de pago en la UI."
+      - "Acciones destructivas con confirmación explícita y permiso."
+    tasks:
+      - {title: "Implementar API de estado/diagnóstico y acciones de kiosco", role: "Backend", estimate: "4h"}
+      - {title: "Implementar UI de kiosco con permisos y confirmaciones", role: "Frontend", estimate: "8h"}
+      - {title: "Probar permisos, confirmaciones y flujos de error", role: "QA", estimate: "6h"}
+      - {title: "Documentar runbook de operación del kiosco", role: "Tech Lead", estimate: "4h"}
+    tests:
+      smoke:
+        - "El panel lista kioscos con versión y salud y permite abrir el detalle."
+      unit:
+        - "Validación de formularios/permisos de despliegue y rollback."
+      integration:
+        - "Acción sin permiso devuelve 403; acción permitida queda auditada."
+      e2e:
+        - "Operador revisa diagnóstico y ejecuta rollback desde el panel con confirmación."
+    uat:
+      - case: "Operador de tienda consulta el estado de su kiosco."
+        expected: "Ve versión, salud y diagnóstico sin necesitar acceso técnico."
+      - case: "Operador sin permiso intenta hacer rollback."
+        expected: "La acción se bloquea con mensaje claro y queda auditoría."

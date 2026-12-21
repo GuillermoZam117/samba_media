@@ -1,0 +1,194 @@
+sprint:
+  id: S8
+  number: 8
+  name: "Seguridad, escala, handover y release"
+  calendar: "Semanas 16–17 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 24
+  goal: "Cerrar el MVP con hardening de seguridad, pruebas de carga/escala, documentación operativa y un release candidate desplegable con verificación post-release y rollback."
+  test_focus: "Escaneos de seguridad/dependencias, pruebas negativas authz/RLS/API local, carga y reconexión masiva, validación de enlaces/docs, smoke post-release y ensayo de migración/rollback."
+  uat_focus: "PO/cliente firma aceptación final; Tech Lead/QA revisan informe de seguridad, capacidad, handover y evidencia de release."
+  dependencies: [S7]
+  risks:
+    - "El release no debe iniciar sin todos los gates previos aprobados; este sprint está bloqueado hasta entonces."
+    - "Los escaneos pueden encontrar hallazgos P0/P1; no se aceptan waivers de seguridad."
+    - "El despliegue a producción requiere ventana, backup verificado y plan de rollback ensayado."
+stories:
+  - id: US-033
+    title: "Hardening de seguridad, revisión de dependencias y pentest interno"
+    epic: E10
+    priority: P0
+    estimate_sp: 6
+    requirements: [NFR-01, NFR-05]
+    dependencies: [US-003, US-007, US-024, US-030]
+    story: >-
+      Como Tech Lead, quiero ejecutar un hardening y pentest interno del sistema completo para
+      cerrar vulnerabilidades de autenticación, aislamiento multi-tenant, comandos, API local,
+      webhooks y cadena de suministro antes del release.
+    ac:
+      - "Dado el sistema completo, cuando se ejecuta el análisis de dependencias y secretos, entonces no hay vulnerabilidades críticas/altas abiertas ni secretos en repositorio o artefactos."
+      - "Dado un pentest interno de authz/tenant, RLS, enrolamiento, comandos, API local, webhooks y agente, cuando se ejecuta, entonces los hallazgos P0/P1 se corrigen y se re-prueban."
+      - "Dado el threat model actualizado, cuando se revisa, entonces cubre multi-tenant, cadena de suministro, firma/OTA, secretos y acceso remoto con controles y responsables."
+    scope_in:
+      - "SAST/DAST, revisión de dependencias y escaneo de secretos en CI."
+      - "Pentest interno con pruebas negativas y corrección/re-prueba de hallazgos."
+      - "Threat model actualizado y registro de riesgos residuales."
+    scope_out:
+      - "Certificación externa (SOC2/ISO) y pentest de terceros."
+    nfr:
+      - "Sin waivers para fallos de seguridad; evidencia reproducible."
+      - "Secretos fuera del repositorio y de artefactos de build."
+    tasks:
+      - {title: "Configurar SAST/DAST, dependencias y escaneo de secretos en CI", role: "DevOps", estimate: "6h"}
+      - {title: "Ejecutar pentest interno de authz/tenant/RLS/comandos/API local", role: "Security", estimate: "8h"}
+      - {title: "Corregir hallazgos P0/P1 y re-probar", role: "Backend", estimate: "8h"}
+      - {title: "Actualizar threat model y registro de riesgos", role: "Tech Lead", estimate: "4h"}
+      - {title: "Revisar evidencia y cierre de seguridad", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "Escaneo de secretos/dependencias en CI corre y bloquea hallazgos críticos/altos."
+      unit:
+        - "Reglas de validación/seguridad y pruebas de sanitización."
+      integration:
+        - "Pruebas negativas: acceso cross-tenant, replay de comando, API local sin token y webhook no verificado fallan."
+      e2e:
+        - "Intentos de escalada/acceso no autorizado quedan bloqueados y auditados."
+    uat:
+      - case: "Tech Lead/Security revisan informe de pentest y estado de hallazgos."
+        expected: "No quedan P0/P1 abiertos y los residuales tienen dueño y mitigación."
+      - case: "Se revisa el threat model."
+        expected: "Cubre los componentes críticos y controles verificables."
+
+  - id: US-034
+    title: "Pruebas de carga, escala multi-sitio y presupuesto de rendimiento"
+    epic: E10
+    priority: P0
+    estimate_sp: 6
+    requirements: [NFR-03, NFR-04, NFR-05]
+    dependencies: [US-009, US-019, US-031]
+    story: >-
+      Como Tech Lead, quiero medir el rendimiento y la escala multi-sitio con escenarios
+      representativos para conocer la capacidad real, detectar cuellos de botella y fijar un
+      presupuesto de rendimiento verificable.
+    ac:
+      - "Dado un escenario de carga representativo (heartbeats, polling, manifiestos y comandos de una flota piloto x10), cuando se ejecuta, entonces se cumple el presupuesto de latencia/error acordado y se documenta la capacidad."
+      - "Dado un pico de reconexión masiva, cuando los agentes vuelven con jitter/backoff, entonces el sistema no se satura y los comandos no se duplican."
+      - "Dado un cuello de botella identificado, cuando se optimiza, entonces hay evidencia antes/después y prueba de regresión."
+    scope_in:
+      - "Harness de carga para API, PostgreSQL, outbox y manifiestos."
+      - "Escenario de reconexión masiva y tuning con pruebas de regresión."
+      - "Reporte de capacidad y presupuesto de rendimiento."
+    scope_out:
+      - "Microservicios o multi-región prematuros."
+      - "Pruebas de carga contra producción."
+    nfr:
+      - "Entorno de prueba aislado con datos sintéticos; sin afectar demos/servicios existentes."
+      - "Resultados reproducibles con comandos y métricas."
+    tasks:
+      - {title: "Crear harness y escenarios de carga/reconexión", role: "QA", estimate: "8h"}
+      - {title: "Ejecutar escenarios y perfilar cuellos de botella", role: "Backend", estimate: "6h"}
+      - {title: "Optimizar cuellos de botella y agregar regresiones", role: "Backend", estimate: "6h"}
+      - {title: "Documentar presupuesto, capacidad y recomendaciones", role: "Tech Lead", estimate: "4h"}
+      - {title: "Revisar evidencia de carga y regresiones", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "El harness ejecuta un escenario mínimo y reporta latencias y errores."
+      unit:
+        - "Generadores/validadores de carga y cálculo de métricas."
+      integration:
+        - "Outbox y polling bajo concurrencia no duplican comandos; reconexión masiva no satura."
+      e2e:
+        - "Simulación de reconexión de flota con jitter/backoff y verificación de estado final."
+    uat:
+      - case: "Tech Lead/PO revisan el reporte de capacidad y presupuesto."
+        expected: "La capacidad y límites son claros y hay plan de escalamiento."
+      - case: "Se repite el escenario tras optimización."
+        expected: "La regresión confirma la mejora y no rompe flujos críticos."
+
+  - id: US-035
+    title: "Documentación operativa, capacitación y handover"
+    epic: E10
+    priority: P0
+    estimate_sp: 4
+    requirements: [NFR-05, NFR-08]
+    dependencies: [US-028, US-031, US-032]
+    story: >-
+      Como equipo de operación, quiero documentación vigente, runbooks y capacitación para operar
+      la plataforma sin depender del equipo de desarrollo y recibir un handover completo.
+    ac:
+      - "Dado el sistema en release candidate, cuando un operador nuevo sigue la guía, entonces puede enrolar, publicar, operar el kiosco y diagnosticar sin ayuda del equipo."
+      - "Dado un runbook de incidentes, cuando ocurre caída, rollback o restore, entonces hay pasos verificables con dueños y contactos."
+      - "Dado el handover, cuando se revisa, entonces incluye arquitectura, ADRs, contratos, matriz OS, riesgos y pendientes con enlaces vigentes."
+    scope_in:
+      - "Guías de operador/admin, runbooks de incidentes/rollback/restore y matriz de soporte OS."
+      - "Sesión de capacitación y registro de asistencia/feedback."
+      - "Índice de documentación y verificación de enlaces."
+    scope_out:
+      - "Material comercial/marketing."
+    nfr:
+      - "Enlaces verificados en CI; lenguaje claro y sin secretos."
+      - "Guías probadas por alguien distinto de quien las escribió."
+    tasks:
+      - {title: "Actualizar guías de operador/admin y matriz OS", role: "Tech Lead", estimate: "6h"}
+      - {title: "Consolidar runbooks de incidentes, rollback y restore", role: "DevOps", estimate: "6h"}
+      - {title: "Ejecutar sesión de capacitación y registrar feedback", role: "PO", estimate: "4h"}
+      - {title: "Verificar enlaces, índice de docs y handover", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "Validación de enlaces y lint de documentación en CI pasa."
+      unit:
+        - "Reglas de verificación de enlaces y formato de docs."
+      integration:
+        - "Recorrido guiado en staging siguiendo la guía sin pasos faltantes."
+      e2e:
+        - "Un operador ejecuta el flujo guiado de enrolar/publicar/operar kiosco."
+    uat:
+      - case: "PO/operador asisten a la capacitación y ejecutan el flujo guiado."
+        expected: "Completan el flujo y confirman que la guía es suficiente."
+      - case: "Se revisa el handover."
+        expected: "Todos los artefactos y enlaces están vigentes y accesibles."
+
+  - id: US-036
+    title: "Release candidate, despliegue a producción y verificación post-release"
+    epic: E10
+    priority: P0
+    estimate_sp: 8
+    requirements: [NFR-01, NFR-02, NFR-03, NFR-05, NFR-07]
+    dependencies: [US-033, US-034, US-035]
+    story: >-
+      Como Product Owner, quiero un release candidate verificable y un despliegue a producción con
+      migración, monitoreo y rollback listos para liberar el MVP con evidencia y aceptación final.
+    ac:
+      - "Dado un release candidate con todos los gates previos aprobados y pruebas verdes, cuando se despliega a producción, entonces se ejecuta el plan de despliegue/migración en ventana con monitoreo y rollback listo."
+      - "Dado el despliegue completado, cuando se ejecuta el smoke post-release y la verificación de métricas, entonces las rutas críticas están verdes y se monitorea según el plan."
+      - "Dado un fallo crítico post-release, cuando ocurre, entonces se activa el rollback según runbook y se registra incidente y postmortem."
+    scope_in:
+      - "Release notes, tag/versión y artefactos identificados."
+      - "Plan de despliegue, migración, monitoreo y rollback; backup previo verificado."
+      - "Smoke post-release, verificación de métricas, aceptación final y postmortem si aplica."
+    scope_out:
+      - "Funcionalidades nuevas fuera del MVP."
+      - "Escalamiento comercial o marketing."
+    nfr:
+      - "Ventana acordada; backup previo verificado; rollback ensayado."
+      - "Sin historias marcadas Done antes de la aprobación del gate."
+    tasks:
+      - {title: "Preparar RC, release notes, tag y artefactos", role: "Tech Lead", estimate: "6h"}
+      - {title: "Preparar y ensayar plan de despliegue, migración y rollback", role: "DevOps", estimate: "8h"}
+      - {title: "Ejecutar despliegue, monitoreo y smoke post-release", role: "DevOps", estimate: "8h"}
+      - {title: "Verificar métricas y flujos críticos en producción", role: "QA", estimate: "6h"}
+      - {title: "Firmar aceptación final y documentar postmortem si aplica", role: "PO", estimate: "4h"}
+    tests:
+      smoke:
+        - "Smoke post-release en producción: login, enrolamiento, heartbeat, publicación, comando y rollback."
+      unit:
+        - "Validación de versiones/artefactos del release."
+      integration:
+        - "Migración ensayada en staging/producción de ensayo y verificación de integridad."
+      e2e:
+        - "Flujo crítico de extremo a extremo verificado en producción con evidencia."
+    uat:
+      - case: "PO/cliente revisa y firma la aceptación final del MVP."
+        expected: "Los criterios de aceptación del alcance MVP están demostrados."
+      - case: "Se simula un fallo crítico post-release."
+        expected: "El rollback se ejecuta según runbook y se documenta el incidente."

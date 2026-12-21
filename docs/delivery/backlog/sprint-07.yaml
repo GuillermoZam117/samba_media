@@ -1,0 +1,199 @@
+sprint:
+  id: S7
+  number: 7
+  name: "Optimización, Shopify y operación"
+  calendar: "Semanas 14–15 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 28
+  goal: "Entregar perfiles de optimización reversibles, sincronización opcional con Shopify que respete overrides, observabilidad/alertas y respaldo/restore probado."
+  test_focus: "Unit de allowlist/mapeo/diff/retención; integration de locks/aprobaciones, webhooks/rate limit y restore con RLS; e2e de optimización con rollback, sync Shopify y recuperación de backup."
+  uat_focus: "Operador valida dry-run/aprobación/rollback de optimización; PO valida sync Shopify sin pisar overrides; Ops valida alertas y restore."
+  dependencies: [S6]
+  risks:
+    - "La optimización puede degradar el equipo; dry-run, aprobación, verificación y rollback son obligatorios y las acciones de seguridad están prohibidas."
+    - "Shopify tiene rate limits y webhooks que pueden duplicarse; la sincronización debe ser idempotente y respetar overrides."
+    - "Un restore no probado da falsa confianza; RPO/RTO deben medirse en un entorno limpio."
+stories:
+  - id: US-029
+    title: "Perfiles de optimización con dry-run, aprobación, verificación y rollback"
+    epic: E10
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-09, NFR-01, NFR-02, NFR-08]
+    dependencies: [US-007, US-011, US-024]
+    story: >-
+      Como administrador, quiero aplicar perfiles de optimización curados y reversibles con
+      previsualización, aprobación para acciones de alto impacto, verificación de métricas y
+      rollback, sin deshabilitar seguridad ni componentes críticos.
+    ac:
+      - "Dado un perfil de optimización versionado (servicios, apps permitidas, autostart, energía, límites y limpieza), cuando se previsualiza en un dispositivo, entonces muestra impacto, elegibilidad y acciones prohibidas sin aplicar cambios."
+      - "Dado una acción destructiva o de alto impacto, cuando se solicita aplicar, entonces requiere aprobación explícita auditada, ventana de mantenimiento y respeta update locks."
+      - "Dado un perfil aplicado, cuando se verifica, entonces compara métricas antes/después y hace rollback si empeora o falla, sin deshabilitar antivirus, actualizaciones críticas ni componentes del player."
+    scope_in:
+      - "Modelo/CRUD de perfiles con herencia y allowlist de acciones."
+      - "Preview/dry-run, elegibilidad, aprobación, ventana y ejecución vía agente."
+      - "Verificación de métricas, rollback y auditoría."
+    scope_out:
+      - "Cleaners genéricos de RAM o borrado de datos de usuario."
+      - "Deshabilitar seguridad/antivirus/actualizaciones críticas."
+    nfr:
+      - "Reversible y conservador por defecto; sin acciones fuera de allowlist."
+      - "Medir antes/después; no declarar mejora sin datos."
+    tasks:
+      - {title: "Crear modelo/API de perfiles y allowlist de acciones", role: "Backend", estimate: "6h"}
+      - {title: "Implementar preview/dry-run y elegibilidad por dispositivo", role: "Backend", estimate: "6h"}
+      - {title: "Implementar apply/verify/rollback en agente con locks y aprobación", role: "Agent", estimate: "8h"}
+      - {title: "Implementar UI de aprobación, preview y resultados", role: "Frontend", estimate: "6h"}
+      - {title: "Probar acciones prohibidas, locks, métricas y rollback", role: "QA", estimate: "6h"}
+      - {title: "Documentar catálogo de acciones y límites por OS", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Previsualizar un perfil en un dispositivo y ver impacto sin cambios aplicados."
+      unit:
+        - "Allowlist rechaza acciones prohibidas; validación de parámetros y elegibilidad."
+      integration:
+        - "Aprobación y locks bloquean apply no autorizado; verificación fallida dispara rollback."
+      e2e:
+        - "Aplicar perfil en VM, verificar métricas, simular degradación y hacer rollback."
+    uat:
+      - case: "Operador previsualiza un perfil de optimización y aprueba su aplicación."
+        expected: "El impacto es claro, se aplica en ventana y las métricas se reportan."
+      - case: "El perfil empeora el rendimiento o falla la verificación."
+        expected: "Se ejecuta rollback y se conserva la configuración previa con auditoría."
+
+  - id: US-030
+    title: "Sincronización opcional con Shopify, mapeo y respeto a overrides"
+    epic: E10
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-11, FR-13, NFR-02, NFR-05]
+    dependencies: [US-014, US-015, US-016]
+    story: >-
+      Como administrador de contenido, quiero sincronizar opcionalmente catálogo, precios y medios
+      desde Shopify hacia perfiles seleccionados, respetando overrides manuales y registrando la
+      fuente y resultado de cada sincronización.
+    ac:
+      - "Dado credenciales/configuración de Shopify, cuando ejecuto una sincronización, entonces importa catálogo/precios/medios con paginación, rate limit, reintentos y registro de fuente, fecha y resultado."
+      - "Dado un mapeo a perfiles, cuando calculo el diff, entonces solo publico en perfiles seleccionados y respeto overrides manuales sin sobrescribirlos."
+      - "Dado un fallo o conflicto de Shopify, cuando ocurre, entonces conservo el contenido previo, registro el conflicto y puedo reintentar sin duplicar."
+    scope_in:
+      - "Conector Shopify (API y webhooks verificados) con paginación, rate limit y reintentos."
+      - "Mapeo normalizado, cálculo de diff, sync log y resolución de conflictos."
+      - "UI básica de configuración/estado de sincronización."
+    scope_out:
+      - "Shopify como fuente única obligatoria o procesamiento de pagos."
+      - "Edición de temas o tienda online de Shopify."
+    nfr:
+      - "Secretos en gestor de secretos; webhooks firmados/verificados."
+      - "Idempotencia y reintentos sin duplicar publicaciones ni pisar overrides."
+    tasks:
+      - {title: "Implementar conector Shopify con paginación, rate limit y webhooks", role: "Backend", estimate: "8h"}
+      - {title: "Implementar mapeo normalizado, diff y sync log", role: "Backend", estimate: "8h"}
+      - {title: "Implementar resolución de conflictos y respeto a overrides", role: "Backend", estimate: "4h"}
+      - {title: "Implementar UI de configuración y estado de sincronización", role: "Frontend", estimate: "4h"}
+      - {title: "Probar rate limit, reintentos, conflictos y overrides", role: "QA", estimate: "6h"}
+    tests:
+      smoke:
+        - "Sincronizar un catálogo de prueba desde Shopify sandbox y ver el resultado registrado."
+      unit:
+        - "Mapeo/diff determinista y detección de conflictos con overrides."
+      integration:
+        - "Rate limit y reintentos no duplican; overrides manuales permanecen intactos."
+      e2e:
+        - "Configurar Shopify sandbox, sincronizar y publicar solo en el perfil seleccionado."
+    uat:
+      - case: "PO configura Shopify sandbox y sincroniza productos/precios."
+        expected: "El contenido se importa con fuente y fecha, sin publicar fuera de lo seleccionado."
+      - case: "Existe un override manual en un perfil incluido en la sincronización."
+        expected: "El override se conserva y el conflicto queda visible y auditado."
+
+  - id: US-031
+    title: "Observabilidad, alertas, reportes y auditoría operativa"
+    epic: E10
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-12, FR-13, NFR-03, NFR-05]
+    dependencies: [US-009, US-012, US-019, US-027]
+    story: >-
+      Como equipo de operación, quiero métricas, logs estructurados, alertas y reportes
+      consistentes con la auditoría para detectar y diagnosticar fallos de flota, comandos,
+      publicaciones y sincronizaciones.
+    ac:
+      - "Dado los servicios en ejecución, cuando consulto métricas, logs y trazas, entonces incluyen device_id, command_id, tenant y versión, con health/readiness y dashboards base."
+      - "Dado umbrales configurados (caída prolongada, fallos de comando, desincronización de versión, error de despliegue), cuando se supera un umbral, entonces se genera una alerta con contexto y se registra."
+      - "Dado un reporte de estado, publicaciones, comandos o sincronización, cuando lo consulto por rango y filtros, entonces es consistente con la auditoría y exportable."
+    scope_in:
+      - "Instrumentación Prometheus/OpenTelemetry, logs estructurados y health/readiness."
+      - "Dashboards base y reglas de alerta con contexto."
+      - "Reportes operativos y exportación consistente con auditoría."
+    scope_out:
+      - "SIEM empresarial y on-call 24/7."
+      - "Facturación o reportes comerciales."
+    nfr:
+      - "Sin secretos/PII en logs; cardinalidad de métricas controlada y retención definida."
+      - "Alertas accionables con dueño y enlace a runbook."
+    tasks:
+      - {title: "Instrumentar métricas, logs estructurados y trazas", role: "Backend", estimate: "6h"}
+      - {title: "Configurar dashboards y reglas de alerta", role: "DevOps", estimate: "6h"}
+      - {title: "Implementar reportes operativos y exportación", role: "Backend", estimate: "6h"}
+      - {title: "Probar umbrales, alertas, consistencia y redacción de logs", role: "QA", estimate: "6h"}
+      - {title: "Documentar operación de alertas y dashboards", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Health/readiness y endpoint de métricas responden en todos los servicios."
+      unit:
+        - "Evaluador de umbrales y redacción de campos sensibles en logs."
+      integration:
+        - "Superar un umbral dispara alerta registrada con contexto; reporte coincide con auditoría."
+      e2e:
+        - "Ejecutar flujo crítico y verificar traza, métrica, reporte y alerta simulada."
+    uat:
+      - case: "Ops/PO revisan dashboard y reporte de estado de la flota."
+        expected: "Los datos coinciden con dispositivos y auditoría y son exportables."
+      - case: "Se simula caída prolongada de un dispositivo."
+        expected: "La alerta se dispara con contexto y dueño definido."
+
+  - id: US-032
+    title: "Respaldo, restore, retención y runbook de recuperación"
+    epic: E10
+    priority: P0
+    estimate_sp: 6
+    requirements: [NFR-02, NFR-05, NFR-07]
+    dependencies: [US-002, US-015]
+    story: >-
+      Como equipo de operación, quiero respaldos programados y un restore probado de PostgreSQL y
+      object storage para recuperar la plataforma ante pérdida de datos con RPO/RTO medidos.
+    ac:
+      - "Dado un entorno con PostgreSQL y object storage, cuando corre el backup programado, entonces genera un respaldo verificable con retención configurada y registro de resultado."
+      - "Dado un respaldo, cuando se ejecuta restore en un entorno limpio, entonces se recuperan base de datos, medios y manifiestos con verificación de integridad y RLS."
+      - "Dado un fallo de backup o restore, cuando ocurre, entonces se alerta, se conserva el último respaldo válido y el runbook indica la recuperación."
+    scope_in:
+      - "Backups programados de PostgreSQL y object storage con retención y cifrado."
+      - "Restore probado en entorno limpio con verificación de integridad/RLS."
+      - "Alertas, métricas de RPO/RTO y runbook de recuperación."
+    scope_out:
+      - "DR multi-región activo-activo."
+      - "Backups de estaciones de trabajo/dispositivos."
+    nfr:
+      - "RPO/RTO definidos y medidos; backups cifrados y sin secretos en logs."
+      - "Restore reproducible y documentado."
+    tasks:
+      - {title: "Implementar scripts de backup de DB/storage con retención", role: "DevOps", estimate: "6h"}
+      - {title: "Implementar y probar restore en entorno limpio con RLS", role: "DevOps", estimate: "8h"}
+      - {title: "Implementar alertas y métricas de backup/restore", role: "Backend", estimate: "4h"}
+      - {title: "Documentar runbook de recuperación y RPO/RTO", role: "Tech Lead", estimate: "4h"}
+      - {title: "Probar fallos de backup y restore", role: "QA", estimate: "4h"}
+    tests:
+      smoke:
+        - "Ejecutar backup y restore de una muestra en entorno de prueba."
+      unit:
+        - "Política de retención y validación de integridad de respaldos."
+      integration:
+        - "Restore en entorno limpio recupera DB, medios y RLS sin errores."
+      e2e:
+        - "Simular pérdida de datos, ejecutar restore según runbook y verificar la plataforma."
+    uat:
+      - case: "Tech Lead/Ops ejecutan un restore y validan datos y acceso por tenant."
+        expected: "Los datos y medios se recuperan y el aislamiento RLS se mantiene."
+      - case: "Se simula fallo del backup."
+        expected: "Se alerta, se conserva el último respaldo válido y el runbook permite recuperar."

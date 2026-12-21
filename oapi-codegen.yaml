@@ -1,0 +1,10 @@
+# Configuración de generación del cliente Go tipado desde openapi/v1.yaml.
+# Uso: go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config oapi-codegen.yaml openapi/v1.yaml
+package: openapiclient
+output: pkg/openapiclient/client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  resolve-type-name-collisions: true
+  client-type-name: APIClient

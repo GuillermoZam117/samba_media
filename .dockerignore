@@ -1,0 +1,18 @@
+# Solo lectura / análisis local, nunca se construye en imagen
+references/
+third_party/
+spike-*/
+vendor-spike/
+
+# Secretos y artefactos locales
+.env
+.env.*
+!.env.example
+bin/
+build/
+dist/
+*.log
+
+# Metadatos de VCS y CI
+.git/
+.github/

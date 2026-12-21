@@ -1,0 +1,2018 @@
+openapi: 3.1.0
+info:
+  title: Samba Media Signage/Kiosk API
+  version: 0.1.0
+  description: 'Contratos para enrolamiento, heartbeat, comandos, screenshot, manifiesto y OTA. Los tokens de dispositivo
+    se envían en Authorization: Bearer; admin usa su propio esquema.
+
+    '
+servers:
+- url: https://api.example.com/v1
+security:
+- deviceBearer: []
+- adminBearer: []
+paths:
+  /enrollments:
+    post:
+      summary: Crear código/token de enrolamiento (admin)
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEnrollmentRequest'
+      responses:
+        '201':
+          description: Código creado (se devuelve una sola vez)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateEnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /device/enroll:
+    post:
+      summary: Enrolar dispositivo con código/token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollRequest'
+      responses:
+        '200':
+          description: Dispositivo registrado/token emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /device/heartbeat:
+    post:
+      summary: Heartbeat/telemetría del dispositivo
+      security:
+      - deviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeartbeatRequest'
+      responses:
+        '200':
+          description: Aceptado; puede incluir comandos pendientes/manifiesto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '423':
+          $ref: '#/components/responses/Locked'
+  /device/desired-state:
+    get:
+      summary: Obtener estado deseado (target state) firmado
+      description: 'El agente envía If-None-Match con el ETag de la última revision aplicada. 304 si no cambió; 200 devuelve
+        el target firmado. El agente cachea el último target válido para operar offline y reconcilia por diff contra el estado
+        actual.
+
+        '
+      security:
+      - deviceBearer: []
+      parameters:
+      - in: header
+        name: If-None-Match
+        required: false
+        schema:
+          type: string
+        description: ETag de la última revision conocida (p. ej. "42")
+      responses:
+        '200':
+          description: Estado deseado vigente
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesiredState'
+        '304':
+          description: Sin cambios (revision vigente)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '423':
+          $ref: '#/components/responses/Locked'
+  /device/state:
+    post:
+      summary: Reportar estado actual por diff (aplicado/fallido/bloqueado)
+      description: 'Reporte por diff contra el último estado confirmado. El heartbeat es liviano y periódico; este endpoint
+        lleva cambios de estado/aplicación, bootId y salud del player. El servidor responde 409 si la revision es obsoleta.
+
+        '
+      security:
+      - deviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StateReport'
+      responses:
+        '200':
+          description: Reporte aceptado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: boolean
+                  revision:
+                    type: integer
+                    format: int64
+        '409':
+          description: Revision obsoleta o conflicto de estado
+        '423':
+          $ref: '#/components/responses/Locked'
+  /commands/{commandId}/ack:
+    post:
+      summary: ACK de comando (en curso)
+      security:
+      - deviceBearer: []
+      parameters:
+      - in: path
+        name: commandId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: ACK registrado
+        '409':
+          description: Comando no encontrado/no pertenece al dispositivo
+        '423':
+          $ref: '#/components/responses/Locked'
+  /commands/{commandId}/result:
+    post:
+      summary: Resultado de comando
+      security:
+      - deviceBearer: []
+      parameters:
+      - in: path
+        name: commandId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandResult'
+      responses:
+        '200':
+          description: Resultado registrado
+        '409':
+          description: Conflicto/estado inválido
+        '423':
+          $ref: '#/components/responses/Locked'
+  /screenshots:
+    post:
+      summary: Subir resultado de screenshot
+      security:
+      - deviceBearer: []
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Imagen almacenada; devuelve referencia
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  screenshotId:
+                    type: string
+                    format: uuid
+                  url:
+                    type: string
+                  sha256:
+                    type: string
+  /content/manifest:
+    get:
+      summary: Obtener manifiesto/paquete efectivo
+      security:
+      - deviceBearer: []
+      parameters:
+      - in: query
+        name: profileVersion
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Manifiesto con min_agent_version/min_player_version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manifest'
+        '304':
+          description: Sin cambios
+  /agent/updates:
+    post:
+      summary: Publicar/solicitar update de agente (admin)
+      description: 'Publica un manifiesto firmado y encola el rollout por dispositivo (o grupo) según rolloutPercent/canal.
+        El agente lo recibe por desired-state/heartbeat y reporta en /agent/updates/{updateId}/report. Requiere lock compatible.
+
+        '
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentUpdateRequest'
+      responses:
+        '202':
+          description: Update encolado/publicado para rollout
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - updateId
+                - status
+                properties:
+                  updateId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum:
+                    - queued
+                    - published
+                    - skipped
+                    - blocked
+                  manifest:
+                    $ref: '#/components/schemas/AgentUpdateManifest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '423':
+          $ref: '#/components/responses/Locked'
+  /agent/updates/{updateId}/report:
+    post:
+      summary: Reportar estado de aplicación de un update de agente
+      security:
+      - deviceBearer: []
+      parameters:
+      - in: path
+        name: updateId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentUpdateReport'
+      responses:
+        '200':
+          description: Reporte registrado
+        '409':
+          description: Update no corresponde al dispositivo o estado inválido
+        '423':
+          $ref: '#/components/responses/Locked'
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness probe
+      servers:
+      - url: /
+      security: []
+      responses:
+        '200':
+          description: Servicio vivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /readyz:
+    get:
+      operationId: getReady
+      summary: Readiness probe
+      servers:
+      - url: /
+      security: []
+      responses:
+        '200':
+          description: Servicio listo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+        '503':
+          description: Servicio no listo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+  /auth/login:
+    post:
+      operationId: login
+      summary: Iniciar sesión con email y contraseña
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Sesión iniciada o MFA requerido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/mfa/verify:
+    post:
+      operationId: verifyMFA
+      summary: Verificar código TOTP y emitir tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFAVerifyRequest'
+      responses:
+        '200':
+          description: Tokens emitidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotar refresh token y emitir access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Tokens rotados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revocar sesión actual
+      security:
+      - adminBearer: []
+      responses:
+        '204':
+          description: Sesión revocada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/context:
+    post:
+      operationId: switchContext
+      summary: Cambiar contexto explícito de cliente
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextSwitchRequest'
+      responses:
+        '200':
+          description: Contexto cambiado y auditado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /auth/me:
+    get:
+      operationId: getMe
+      summary: Identidad, contexto y permisos efectivos
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Perfil de sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /clients:
+    get:
+      operationId: listClients
+      summary: Listar clientes visibles
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Clientes visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createClient
+      summary: Crear cliente (admin de plataforma)
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClientRequest'
+      responses:
+        '201':
+          description: Cliente creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /projects:
+    get:
+      operationId: listProjects
+      summary: Listar proyectos del cliente activo
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Proyectos visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createProject
+      summary: Crear proyecto en el cliente activo
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+      responses:
+        '201':
+          description: Proyecto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /projects/{projectId}:
+    get:
+      operationId: getProject
+      summary: Obtener proyecto
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Proyecto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sites:
+    get:
+      operationId: listSites
+      summary: Listar sitios del cliente activo
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Sitios visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createSite
+      summary: Crear sitio
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSiteRequest'
+      responses:
+        '201':
+          description: Sitio creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /sites/{siteId}:
+    get:
+      operationId: getSite
+      summary: Obtener sitio
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: siteId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Sitio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /devices:
+    get:
+      operationId: listDevices
+      summary: Listar dispositivos del cliente activo
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Dispositivos visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createDevice
+      summary: Registrar dispositivo (sin enrolar)
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeviceRequest'
+      responses:
+        '201':
+          description: Dispositivo creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /devices/{deviceId}:
+    get:
+      operationId: getDevice
+      summary: Obtener dispositivo
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: deviceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Dispositivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /users:
+    get:
+      operationId: listUsers
+      summary: Listar usuarios del cliente activo
+      security:
+      - adminBearer: []
+      responses:
+        '200':
+          description: Usuarios visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createUser
+      summary: Crear usuario y membership en el cliente activo
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /users/{userId}/memberships:
+    post:
+      operationId: createMembership
+      summary: Asignar rol acotado a usuario
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMembershipRequest'
+      responses:
+        '201':
+          description: Membership creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    deviceBearer:
+      type: http
+      scheme: bearer
+    adminBearer:
+      type: http
+      scheme: bearer
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: No autenticado o token inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Locked:
+      description: 'Operación bloqueada por un update lock activo (agente/player/contenido/OS/ mantenimiento). No es fallo
+        definitivo: reintentar tras retryAfterSeconds o al liberarse el lock.
+
+        '
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LockError'
+    Forbidden:
+      description: Sin permiso para la operación o recurso
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflicto de estado o recurso duplicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Demasiados intentos; reintentar más tarde
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    CapabilitiesMap:
+      type: object
+      description: 'Mapa método -> { supported }. El agente reporta qué operaciones soporta (p. ej. device.reboot, player.screenshot).
+        El servidor no despacha comandos no soportados.
+
+        '
+      additionalProperties:
+        type: object
+        required:
+        - supported
+        properties:
+          supported:
+            type: boolean
+    UpdateLock:
+      type: object
+      required:
+      - scope
+      - reason
+      - lockedAt
+      - expiresAt
+      properties:
+        scope:
+          type: string
+          enum:
+          - agent
+          - player
+          - content
+          - os
+          - maintenance
+        reason:
+          type: string
+        lockedBy:
+          type: string
+        lockedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    LockError:
+      type: object
+      required:
+      - status
+      - reason
+      - retryAfterSeconds
+      properties:
+        status:
+          type: string
+          const: locked
+        scope:
+          type: string
+          enum:
+          - agent
+          - player
+          - content
+          - os
+          - maintenance
+        reason:
+          type: string
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+    AgentUpdateStatus:
+      type: object
+      required:
+      - status
+      properties:
+        updateId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - downloaded
+          - verified
+          - activated
+          - failed
+          - rolled_back
+          - skipped
+        slot:
+          type: string
+          enum:
+          - active
+          - previous
+        bootCount:
+          type: integer
+          minimum: 0
+        lastError:
+          type: string
+    EnrollRequest:
+      type: object
+      required:
+      - enrollmentCode
+      - hostname
+      - os
+      - arch
+      - agentVersion
+      properties:
+        enrollmentCode:
+          type: string
+        hostname:
+          type: string
+        os:
+          type: string
+        arch:
+          type: string
+        agentVersion:
+          type: string
+        protocolVersion:
+          type: string
+        playerVersion:
+          type: string
+        capabilities:
+          $ref: '#/components/schemas/CapabilitiesMap'
+    EnrollResponse:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        token:
+          type: string
+        profileId:
+          type: string
+          format: uuid
+        minAgentVersion:
+          type: string
+        minPlayerVersion:
+          type: string
+        desiredRevision:
+          type: integer
+          format: int64
+      required:
+      - deviceId
+      - token
+    HeartbeatRequest:
+      type: object
+      required:
+      - agentVersion
+      - bootId
+      properties:
+        agentVersion:
+          type: string
+        protocolVersion:
+          type: string
+        bootId:
+          type: string
+          description: Identificador único de este arranque
+        uptimeSeconds:
+          type: integer
+          minimum: 0
+        appliedRevision:
+          type: integer
+          format: int64
+        playerVersion:
+          type: string
+        metrics:
+          type: object
+          additionalProperties: true
+        display:
+          type: object
+          additionalProperties: true
+        currentSlide:
+          type: string
+        playerHealth:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - ok
+              - degraded
+              - down
+            currentSlide:
+              type: string
+            lastProofOfPlayAt:
+              type: string
+              format: date-time
+        capabilities:
+          $ref: '#/components/schemas/CapabilitiesMap'
+        agentUpdateStatus:
+          $ref: '#/components/schemas/AgentUpdateStatus'
+        locks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateLock'
+        errors:
+          type: array
+          items:
+            type: string
+    HeartbeatResponse:
+      type: object
+      properties:
+        acknowledged:
+          type: boolean
+        desiredRevision:
+          type: integer
+          format: int64
+        desiredStateUrl:
+          type: string
+        pendingCommands:
+          type: array
+          items:
+            type: object
+            properties:
+              commandId:
+                type: string
+                format: uuid
+              type:
+                type: string
+              payload:
+                type: object
+                additionalProperties: true
+              expiresAt:
+                type: string
+                format: date-time
+        manifestUrl:
+          type: string
+        agentUpdate:
+          $ref: '#/components/schemas/AgentUpdateManifest'
+        locks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateLock'
+        blockedScope:
+          type: string
+          enum:
+          - agent
+          - player
+          - content
+          - os
+          - maintenance
+      required:
+      - acknowledged
+    CommandResult:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - SUCCEEDED
+          - FAILED
+          - EXPIRED
+          - CANCELLED
+          - DUPLICATE
+          - EN_PROCESO
+        exitCode:
+          type: integer
+        outputText:
+          type: string
+        errorText:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    Manifest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        revision:
+          type: integer
+          format: int64
+        syncMode:
+          type: string
+          enum:
+          - latest
+          - snapshot
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        signature:
+          type: string
+        keyId:
+          type: string
+        minAgentVersion:
+          type: string
+        minPlayerVersion:
+          type: string
+        packageUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        references:
+          type: object
+          maxProperties: 32
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 500
+        playlist:
+          type: array
+          items:
+            type: object
+            properties:
+              position:
+                type: integer
+              type:
+                type: string
+                enum:
+                - image
+                - video
+                - url
+                - html
+              url:
+                type: string
+              sha256:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+              durationSec:
+                type: integer
+              schedule:
+                type: object
+                additionalProperties: true
+    DesiredState:
+      type: object
+      required:
+      - deviceId
+      - revision
+      - issuedAt
+      - config
+      - content
+      - player
+      - locks
+      - signature
+      - keyId
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          format: int64
+        issuedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        config:
+          type: object
+          additionalProperties: true
+          description: Configuración deseada (display, energía, red, optimización).
+        content:
+          $ref: '#/components/schemas/ContentRef'
+        player:
+          $ref: '#/components/schemas/PlayerRef'
+        agentUpdate:
+          $ref: '#/components/schemas/AgentUpdateRef'
+        locks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateLock'
+        signature:
+          type: string
+          description: Ed25519 sobre JSON canónico del documento
+        keyId:
+          type: string
+    ContentRef:
+      type: object
+      required:
+      - version
+      - manifestUrl
+      - sha256
+      properties:
+        version:
+          type: integer
+        manifestUrl:
+          type: string
+          format: uri
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    PlayerRef:
+      type: object
+      required:
+      - version
+      - sha256
+      properties:
+        version:
+          type: string
+        url:
+          type: string
+          format: uri
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        entry:
+          type: string
+          description: Ruta relativa segura dentro del paquete
+    AgentUpdateRef:
+      type: object
+      required:
+      - version
+      - url
+      - sha256
+      - signature
+      - keyId
+      properties:
+        version:
+          type: string
+        url:
+          type: string
+          format: uri
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        sizeBytes:
+          type: integer
+          minimum: 1
+        signature:
+          type: string
+        keyId:
+          type: string
+        minAgentVersion:
+          type: string
+        action:
+          type: string
+          enum:
+          - update
+          - rollback
+          default: update
+    StateReport:
+      type: object
+      required:
+      - bootId
+      - appliedRevision
+      - status
+      properties:
+        bootId:
+          type: string
+        appliedRevision:
+          type: integer
+          format: int64
+        reportedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - applying
+          - applied
+          - failed
+          - rolled_back
+          - blocked
+          - safe_mode
+        applied:
+          type: object
+          additionalProperties: true
+          description: Diff del estado actual contra el último reporte confirmado.
+        failedStep:
+          type: string
+        error:
+          type: string
+        blockedScope:
+          type: string
+          enum:
+          - agent
+          - player
+          - content
+          - os
+          - maintenance
+        bootCount:
+          type: integer
+          minimum: 0
+        safeMode:
+          type: boolean
+        playerHealth:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - ok
+              - degraded
+              - down
+            currentSlide:
+              type: string
+            lastProofOfPlayAt:
+              type: string
+              format: date-time
+        locks:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateLock'
+    AgentUpdateRequest:
+      type: object
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        version:
+          type: string
+        action:
+          type: string
+          enum:
+          - update
+          - rollback
+          default: update
+        channel:
+          type: string
+          enum:
+          - stable
+          - beta
+          - canary
+        rolloutPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+    AgentUpdateManifest:
+      type: object
+      required:
+      - updateId
+      - appId
+      - version
+      - packageUrl
+      - entry
+      - sha256
+      - sizeBytes
+      - signature
+      - keyId
+      - publishedAt
+      - revision
+      properties:
+        updateId:
+          type: string
+          format: uuid
+        appId:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+        version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        packageUrl:
+          type: string
+          format: uri
+        entry:
+          type: string
+          description: Ruta relativa HTML segura (sin .. ni rutas absolutas)
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        sizeBytes:
+          type: integer
+          minimum: 1
+        signature:
+          type: string
+        keyId:
+          type: string
+        minAgentVersion:
+          type: string
+        minPlayerVersion:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        revision:
+          type: integer
+          format: int64
+        action:
+          type: string
+          enum:
+          - update
+          - rollback
+          default: update
+    AgentUpdateReport:
+      type: object
+      required:
+      - status
+      - bootId
+      properties:
+        status:
+          type: string
+          enum:
+          - downloaded
+          - verified
+          - activated
+          - failed
+          - rolled_back
+        bootId:
+          type: string
+        slot:
+          type: string
+          enum:
+          - active
+          - previous
+        error:
+          type: string
+        bootCount:
+          type: integer
+          minimum: 0
+        reportedAt:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+        service:
+          type: string
+        version:
+          type: string
+        time:
+          type: string
+          format: date-time
+    Ready:
+      type: object
+      required:
+      - status
+      - database
+      properties:
+        status:
+          type: string
+          enum:
+          - ready
+          - not_ready
+        database:
+          type: string
+          enum:
+          - ok
+          - error
+        role:
+          type: string
+        time:
+          type: string
+          format: date-time
+    UserSummary:
+      type: object
+      required:
+      - id
+      - email
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - disabled
+        isPlatformAdmin:
+          type: boolean
+        mfaEnabled:
+          type: boolean
+    Membership:
+      type: object
+      required:
+      - role
+      properties:
+        role:
+          type: string
+          enum:
+          - superadmin
+          - client_admin
+          - project_admin
+          - site_admin
+          - operator
+          - technician
+          - auditor
+        clientId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+      example:
+        email: operator-a@samba.test
+        password: DemoPass123!
+    LoginResponse:
+      type: object
+      properties:
+        mfaRequired:
+          type: boolean
+        mfaToken:
+          type: string
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        activeClientId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+    TokenPair:
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      - tokenType
+      - expiresIn
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+    MFAVerifyRequest:
+      type: object
+      required:
+      - mfaToken
+      - code
+      properties:
+        mfaToken:
+          type: string
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+    RefreshRequest:
+      type: object
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+    ContextSwitchRequest:
+      type: object
+      required:
+      - clientId
+      properties:
+        clientId:
+          type: string
+          format: uuid
+    ContextResponse:
+      type: object
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      - clientId
+      - role
+      - permissions
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+        clientId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+    MeResponse:
+      type: object
+      required:
+      - user
+      - permissions
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        activeClientId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+    Client:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - closed
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ClientList:
+      type: object
+      required:
+      - clients
+      properties:
+        clients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Client'
+    CreateClientRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Project:
+      type: object
+      required:
+      - id
+      - clientId
+      - name
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+          - closed
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectList:
+      type: object
+      required:
+      - projects
+      properties:
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+    CreateProjectRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Site:
+      type: object
+      required:
+      - id
+      - clientId
+      - projectId
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SiteList:
+      type: object
+      required:
+      - sites
+      properties:
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Site'
+    CreateSiteRequest:
+      type: object
+      required:
+      - projectId
+      - name
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Device:
+      type: object
+      required:
+      - id
+      - clientId
+      - name
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        os:
+          type: string
+        arch:
+          type: string
+        agentVersion:
+          type: string
+        playerVersion:
+          type: string
+        protocolVersion:
+          type: string
+        status:
+          type: string
+          enum:
+          - unassigned
+          - online
+          - stale
+          - offline
+          - retired
+        lastSeen:
+          type: string
+          format: date-time
+        capabilities:
+          $ref: '#/components/schemas/CapabilitiesMap'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DeviceList:
+      type: object
+      required:
+      - devices
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    CreateDeviceRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+        os:
+          type: string
+        arch:
+          type: string
+    UserList:
+      type: object
+      required:
+      - users
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+    CreateUserRequest:
+      type: object
+      required:
+      - email
+      - password
+      - role
+      properties:
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum:
+          - client_admin
+          - project_admin
+          - site_admin
+          - operator
+          - technician
+          - auditor
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+    CreateMembershipRequest:
+      type: object
+      required:
+      - role
+      properties:
+        role:
+          type: string
+          enum:
+          - client_admin
+          - project_admin
+          - site_admin
+          - operator
+          - technician
+          - auditor
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+    CreateEnrollmentRequest:
+      type: object
+      required:
+      - clientId
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+        ttlSeconds:
+          type: integer
+          minimum: 60
+          maximum: 3600
+          default: 600
+      example:
+        clientId: 11111111-1111-4111-8111-111111111111
+        ttlSeconds: 600
+    CreateEnrollmentResponse:
+      type: object
+      required:
+      - enrollmentCode
+      - expiresAt
+      properties:
+        enrollmentCode:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time

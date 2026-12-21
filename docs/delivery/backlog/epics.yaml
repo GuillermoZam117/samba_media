@@ -1,0 +1,20 @@
+- code: E1
+  name: "Fundación, contratos y seguridad base"
+- code: E2
+  name: "Enrolamiento e identidad de dispositivos"
+- code: E3
+  name: "Agente OS multiplataforma"
+- code: E4
+  name: "Comandos firmados, outbox y auditoría"
+- code: E5
+  name: "Consolas multi-tenant (central y cliente)"
+- code: E6
+  name: "Contenido, perfiles y publicación"
+- code: E7
+  name: "Player web kiosco y offline"
+- code: E8
+  name: "Agente robusto: target-state, locks y self-update"
+- code: E9
+  name: "Kiosco SambaPOS"
+- code: E10
+  name: "Optimización, Shopify y operación"

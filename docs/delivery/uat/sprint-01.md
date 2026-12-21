@@ -1,0 +1,41 @@
+# Lista de UAT — Sprint S1
+
+- **Estado:** **NO EJECUTADA — SIN FIRMA**
+- **Entorno:** No disponible (sin staging/piloto)
+- **Datos de prueba:** No disponibles
+- **Responsable:** PO/cliente — pendiente de asignación
+- **Fecha de ejecución:** —
+- **Referencias:** [Sprint plan](../sprints/sprint-01.md) · [Set de pruebas](../qa/sprint-01/README.md) · [Gate](../sprints/sprint-01-gate.md) · [Backlog](../backlog.md)
+
+> Regla: todos los casos deben ejecutarse en un entorno representativo y estar firmados por el PO/cliente. No se acepta "aprobado con pendientes" ni waiver para UAT de impacto directo al cliente.
+
+## 1. Casos de UAT
+
+| ID | Historia | Caso | Resultado esperado | Datos/entorno | Resultado | Defectos | Firma |
+|---|---|---|---|---|---|---|---|
+| UAT-S1-005-01 | [US-005](../user-stories/US-005.md) | Admin genera un código y lo usa en un equipo de piloto. | El equipo aparece enrolado y el código no puede reutilizarse. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-005-02 | [US-005](../user-stories/US-005.md) | Se intenta enrolar con un código vencido o ya usado. | Error claro sin datos sensibles y registro de auditoría. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-006-01 | [US-006](../user-stories/US-006.md) | Instalar el agente en un equipo Windows y un Linux de piloto. | Ambos aparecen online con versión, OS y bootId. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-006-02 | [US-006](../user-stories/US-006.md) | Desconectar red durante un minuto y reconectar. | El agente reintenta con backoff y vuelve a online sin duplicar dispositivo. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-007-01 | [US-007](../user-stories/US-007.md) | Operador con permiso envía un comando y otro usuario sin permiso intenta repetirlo. | El primero se ejecuta y audita; el segundo recibe 403. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-007-02 | [US-007](../user-stories/US-007.md) | Se reenvía el mismo comando dos veces. | No hay doble ejecución ni doble efecto. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-008-01 | [US-008](../user-stories/US-008.md) | Operador envía screenshot a un equipo Windows y a uno Linux del piloto. | Recibe imagen o error explicable; la acción queda auditada. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-008-02 | [US-008](../user-stories/US-008.md) | Operador envía reboot a un equipo de piloto. | El equipo reinicia una sola vez, vuelve online y el estado es visible. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-009-01 | [US-009](../user-stories/US-009.md) | Piloto con 1–2 equipos enrolados (Windows/Linux). | Los equipos se ven online, se captura screenshot y se reinicia con evidencia. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+| UAT-S1-009-02 | [US-009](../user-stories/US-009.md) | Se apaga un equipo del piloto. | El panel lo muestra offline tras el umbral y no genera falsos positivos. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
+
+## 2. Defectos encontrados
+
+Ninguno registrado — no hubo ejecución de UAT. No se puede concluir que no existan defectos.
+
+## 3. Resultado UAT
+
+**`NO EJECUTADA / NO APROBADA`** — bloquea el Sprint Gate.
+
+## 4. Firmas
+
+| Rol | Nombre | Decisión | Fecha | Evidencia |
+|---|---|---|---|---|
+| Product Owner / cliente | | Pendiente | | |
+| Tech Lead | | Pendiente | | |
+| QA | | Pendiente | | |

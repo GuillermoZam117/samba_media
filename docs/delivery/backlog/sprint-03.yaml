@@ -1,0 +1,194 @@
+sprint:
+  id: S3
+  number: 3
+  name: "Contenido, perfiles y publicación con version gating"
+  calendar: "Semanas 6–7 (10 días hábiles)"
+  duration_days: 10
+  capacity_sp: 28
+  goal: "Modelar perfiles de contenido con herencia/overrides, media y versiones firmadas, y habilitar publicación/rollout/rollback con gate de versión mínima."
+  test_focus: "Unit de merge de perfiles y comparación de versiones; integration de storage/manifiesto/publicación; e2e de crear contenido→publicar→rollback; contract tests del manifiesto."
+  uat_focus: "Operador de contenido crea un perfil/playlist, publica en un grupo de prueba, verifica preview y hace rollback; dispositivo incompatible queda fuera con reporte."
+  dependencies: [S0, S1]
+  risks:
+    - "La resolución de overrides puede volverse ambigua; documentar reglas de merge y cubrirlas con tests."
+    - "El gate de versión debe evaluarse antes de encolar/publicar, no solo en el agente."
+stories:
+  - id: US-014
+    title: "Perfiles de contenido con herencia, overrides y resolución efectiva"
+    epic: E6
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-03, NFR-04, NFR-05]
+    dependencies: [US-002, US-003]
+    story: >-
+      Como administrador de contenido, quiero perfiles por cliente, proyecto, sitio, pantalla y
+      dispositivo que hereden y permitan overrides para definir el contenido efectivo de cada pantalla.
+    ac:
+      - "Dado un perfil hijo, cuando se resuelve un dispositivo, entonces los escalares toman el nivel más específico y las listas se reemplazan salvo que el campo indique merge."
+      - "Dado un override inválido o incompleto, cuando se intenta publicar/resolver, entonces se conserva el valor anterior, se registra una advertencia y se informa el error."
+      - "Dado un dispositivo, cuando consulto su perfil efectivo, entonces obtengo la configuración resuelta con versión/hash y el detalle de qué nivel aportó cada valor."
+    scope_in:
+      - "CRUD de content_profiles por nivel con parent_id y config JSON validado."
+      - "Algoritmo de resolución jerárquica y reporte de procedencia."
+      - "Validación de esquema y manejo de overrides inválidos."
+    scope_out:
+      - "Editor visual de diseño completo."
+      - "Resolución en el player (se consume vía manifiesto en S4)."
+    nfr:
+      - "Resolución determinista y cacheable por versión; sin ambigüedad en reglas de merge."
+      - "Cambios de perfil auditados y versionados."
+    tasks:
+      - {title: "Crear migraciones y API de content_profiles con validación", role: "Backend", estimate: "6h"}
+      - {title: "Implementar algoritmo de merge jerárquico y procedencia", role: "Backend", estimate: "8h"}
+      - {title: "Implementar endpoint de resolución efectiva por dispositivo", role: "Backend", estimate: "4h"}
+      - {title: "Probar jerarquías, overrides inválidos y reglas de listas", role: "QA", estimate: "6h"}
+      - {title: "Documentar reglas de resolución y ejemplos", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Crear perfil cliente y proyecto, resolver dispositivo y obtener configuración efectiva."
+      unit:
+        - "Merge de escalares por especificidad; listas reemplazan salvo merge explícito."
+      integration:
+        - "Override inválido conserva valor previo, registra advertencia y no rompe la resolución."
+      e2e:
+        - "Admin crea jerarquía de perfiles y consulta el perfil efectivo de un dispositivo."
+    uat:
+      - case: "PO valida con un ejemplo real de menú por pantalla y overrides por sitio."
+        expected: "El perfil efectivo coincide con la regla de negocio y muestra procedencia."
+      - case: "Se introduce un override inválido."
+        expected: "Se informa el error y no se pierde la configuración previa."
+
+  - id: US-015
+    title: "Media, versiones de contenido y manifiesto firmado"
+    epic: E6
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-04, FR-05, NFR-01, NFR-03]
+    dependencies: [US-014, US-004]
+    story: >-
+      Como operador de contenido, quiero subir medios y crear versiones de contenido con manifiesto
+      y hash para que el player descargue paquetes íntegros y verificables.
+    ac:
+      - "Dado un archivo permitido, cuando lo subo, entonces se valida tipo/tamaño, se guarda en object storage, se calcula sha256 y se devuelve metadata sin duplicar el binario en la API."
+      - "Dado un perfil, cuando creo una versión de contenido, entonces se genera un manifiesto con playlist/items, references, sha256, min_agent_version/min_player_version y estado draft."
+      - "Dado un dispositivo que pide el manifiesto, cuando hay versión publicada compatible, entonces recibe el manifiesto firmado con revision/sha256; si no hay cambios responde 304."
+    scope_in:
+      - "Abstracción de object storage (S3-compatible/MinIO en dev), upload y metadata."
+      - "Tablas media, content_versions, playlist_items y construcción de manifiesto."
+      - "GET /content/manifest con ETag/304 y firma Ed25519 del manifiesto."
+    scope_out:
+      - "Transcodificación de vídeo o CDN de producción."
+      - "Editor de diseño avanzado."
+    nfr:
+      - "Validación de tipo/tamaño y protección path traversal; URLs firmadas con expiración."
+      - "Manifiesto reproducible: mismo contenido produce mismo hash canónico."
+    tasks:
+      - {title: "Implementar storage adapter y API de media con validación", role: "Backend", estimate: "8h"}
+      - {title: "Crear esquema/API de versiones, playlist items y references", role: "Backend", estimate: "6h"}
+      - {title: "Implementar constructor y firma de manifiesto con ETag/304", role: "Backend", estimate: "8h"}
+      - {title: "Probar uploads inválidos, hash, manifiesto y 304", role: "QA", estimate: "6h"}
+      - {title: "Revisar path traversal, URLs firmadas y tamaño de paquetes", role: "Security", estimate: "4h"}
+    tests:
+      smoke:
+        - "Subir una imagen, crear versión draft y obtener manifiesto firmado."
+      unit:
+        - "Hash canónico estable y validación de tipo/tamaño/rutas."
+      integration:
+        - "Manifiesto cambia al cambiar contenido; misma versión devuelve 304 con If-None-Match."
+      e2e:
+        - "Operador sube media, crea versión y el endpoint de manifiesto devuelve el paquete esperado."
+    uat:
+      - case: "Operador de contenido sube imágenes y crea una versión con playlist."
+        expected: "El manifiesto incluye los medios, hashes y versiones mínimas."
+      - case: "El mismo dispositivo pide el manifiesto dos veces."
+        expected: "Segunda respuesta 304 si no hay cambios."
+
+  - id: US-016
+    title: "Publicación, rollout por grupos, rollback y version gating"
+    epic: E6
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-05, FR-09, NFR-02, NFR-06]
+    dependencies: [US-009, US-015]
+    story: >-
+      Como administrador, quiero publicar versiones de contenido con rollout escalonado, pausa y
+      rollback, respetando versiones mínimas de agente/player para no enviar contenido incompatible.
+    ac:
+      - "Dado un contenido draft, cuando lo publico, entonces veo impacto por dispositivo/grupo y solo se enruta a dispositivos compatibles con min_agent_version/min_player_version."
+      - "Dado un rollout en curso, cuando lo pauso o hago rollback, entonces los dispositivos reciben la versión anterior y el estado queda auditado."
+      - "Dado un dispositivo con agente/player por debajo del mínimo, cuando se intenta publicar, entonces se salta con motivo reportado y no se le envía el paquete incompatible."
+    scope_in:
+      - "Estados draft/published/rolled_back y máquina de publicación."
+      - "Rollout por cliente/proyecto/sitio/grupo/tag con porcentaje o lotes."
+      - "Gate de versión mínima, pausa, rollback y auditoría."
+    scope_out:
+      - "Canary automático con métricas de player (se apoya en S4/S5)."
+      - "Publicación desde Shopify (Sprint 7)."
+    nfr:
+      - "Idempotencia de publicación/rollback; sin estados parciales inconsistentes."
+      - "El gate de versión se evalúa en servidor antes de encolar y el agente lo revalida."
+    tasks:
+      - {title: "Implementar máquina de publicación, pausa y rollback", role: "Backend", estimate: "8h"}
+      - {title: "Implementar rollout por grupos/tags y cálculo de impacto", role: "Backend", estimate: "8h"}
+      - {title: "Implementar gate de versión mínima y reporte de incompatibles", role: "Backend", estimate: "6h"}
+      - {title: "Probar publicación, pausa, rollback e incompatibles", role: "QA", estimate: "8h"}
+      - {title: "Documentar operación de rollout y rollback", role: "Tech Lead", estimate: "2h"}
+    tests:
+      smoke:
+        - "Publicar versión a un grupo de prueba y ver estado published."
+      unit:
+        - "Comparación de versiones semver y selección de dispositivos compatibles."
+      integration:
+        - "Dispositivo con versión menor es saltado y reportado; rollback devuelve versión previa."
+      e2e:
+        - "Admin publica, pausa y hace rollback; el estado y la auditoría reflejan cada paso."
+    uat:
+      - case: "Operador publica contenido en un grupo con un dispositivo incompatible."
+        expected: "El compatible recibe la versión; el incompatible queda fuera con motivo."
+      - case: "Operador hace rollback tras una publicación."
+        expected: "La versión anterior queda activa y auditada."
+
+  - id: US-017
+    title: "Panel de contenido: perfiles, media, preview y publicación"
+    epic: E5
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-04, FR-05, NFR-08]
+    dependencies: [US-011, US-014, US-015, US-016]
+    story: >-
+      Como operador de contenido, quiero un panel para editar perfiles, subir/importar medios,
+      ordenar playlists, previsualizar y publicar con rollback sin necesitar conocimientos técnicos.
+    ac:
+      - "Dado un operador, cuando abre el panel de contenido, entonces puede crear/editar perfiles, subir medios y ordenar items de playlist con validación clara."
+      - "Dado un contenido en edición, cuando abro la vista previa, entonces veo la playlist como se reproduciría y los dispositivos incompatibles antes de publicar."
+      - "Dado un contenido publicado, cuando hago rollback desde el panel, entonces se muestra confirmación, estado resultante y enlace a auditoría."
+    scope_in:
+      - "UI de perfiles, biblioteca de medios, playlist básica y vista previa."
+      - "Flujo de publicación, pausa y rollback con confirmaciones."
+      - "Estados de error/vacío/carga y accesibilidad básica."
+    scope_out:
+      - "Editor de diseño libre tipo canvas."
+      - "Edición colaborativa en tiempo real."
+    nfr:
+      - "Accesible por teclado, contraste y mensajes claros; sin pérdida de cambios por error de red."
+      - "Subidas con progreso y reintento; límites visibles."
+    tasks:
+      - {title: "Implementar UI de perfiles y biblioteca de medios", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar editor de playlist y vista previa", role: "Frontend", estimate: "8h"}
+      - {title: "Implementar flujo de publicación/pausa/rollback con impacto", role: "Frontend", estimate: "6h"}
+      - {title: "Probar flujos, validaciones y accesibilidad básica", role: "QA", estimate: "6h"}
+      - {title: "Documentar guía de usuario del panel de contenido", role: "PO", estimate: "2h"}
+    tests:
+      smoke:
+        - "Operador abre panel de contenido y ve perfiles y medios."
+      unit:
+        - "Validación de formularios de perfil/playlist y orden de items."
+      integration:
+        - "Subida de media y creación de versión se reflejan en el panel sin recargar."
+      e2e:
+        - "Crear perfil, subir imagen, ordenar playlist, previsualizar, publicar y hacer rollback."
+    uat:
+      - case: "Operador de contenido crea un menú con dos imágenes y una URL."
+        expected: "Puede previsualizar, publicar y revertir sin ayuda técnica."
+      - case: "Se intenta publicar con un medio faltante o dispositivo incompatible."
+        expected: "El panel muestra el problema antes de confirmar."
