@@ -13,8 +13,8 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if got := len(doc.Paths.Map()); got != 28 {
-		t.Errorf("paths = %d, want 28", got)
+	if got := len(doc.Paths.Map()); got != 32 {
+		t.Errorf("paths = %d, want 32", got)
 	}
 	if doc.Components == nil || len(doc.Components.Schemas) < 40 {
 		t.Errorf("expected at least 40 component schemas, got %d", len(doc.Components.Schemas))

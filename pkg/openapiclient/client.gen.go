@@ -208,30 +208,186 @@ func (e ClientStatus) Valid() bool {
 	}
 }
 
+// Defines values for CommandStatus.
+const (
+	CommandStatusACKED      CommandStatus = "ACKED"
+	CommandStatusCANCELLED  CommandStatus = "CANCELLED"
+	CommandStatusCREATED    CommandStatus = "CREATED"
+	CommandStatusDISPATCHED CommandStatus = "DISPATCHED"
+	CommandStatusEXPIRED    CommandStatus = "EXPIRED"
+	CommandStatusFAILED     CommandStatus = "FAILED"
+	CommandStatusQUEUED     CommandStatus = "QUEUED"
+	CommandStatusRUNNING    CommandStatus = "RUNNING"
+	CommandStatusSIGNED     CommandStatus = "SIGNED"
+	CommandStatusSUCCEEDED  CommandStatus = "SUCCEEDED"
+	CommandStatusVALIDATED  CommandStatus = "VALIDATED"
+	CommandStatusVERIFIED   CommandStatus = "VERIFIED"
+)
+
+// Valid indicates whether the value is a known member of the CommandStatus enum.
+func (e CommandStatus) Valid() bool {
+	switch e {
+	case CommandStatusACKED:
+		return true
+	case CommandStatusCANCELLED:
+		return true
+	case CommandStatusCREATED:
+		return true
+	case CommandStatusDISPATCHED:
+		return true
+	case CommandStatusEXPIRED:
+		return true
+	case CommandStatusFAILED:
+		return true
+	case CommandStatusQUEUED:
+		return true
+	case CommandStatusRUNNING:
+		return true
+	case CommandStatusSIGNED:
+		return true
+	case CommandStatusSUCCEEDED:
+		return true
+	case CommandStatusVALIDATED:
+		return true
+	case CommandStatusVERIFIED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandType.
+const (
+	CommandTypeReboot     CommandType = "reboot"
+	CommandTypeScreenshot CommandType = "screenshot"
+)
+
+// Valid indicates whether the value is a known member of the CommandType enum.
+func (e CommandType) Valid() bool {
+	switch e {
+	case CommandTypeReboot:
+		return true
+	case CommandTypeScreenshot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandAuditEventActorType.
+const (
+	CommandAuditEventActorTypeAdmin  CommandAuditEventActorType = "admin"
+	CommandAuditEventActorTypeDevice CommandAuditEventActorType = "device"
+	CommandAuditEventActorTypeSystem CommandAuditEventActorType = "system"
+	CommandAuditEventActorTypeUser   CommandAuditEventActorType = "user"
+)
+
+// Valid indicates whether the value is a known member of the CommandAuditEventActorType enum.
+func (e CommandAuditEventActorType) Valid() bool {
+	switch e {
+	case CommandAuditEventActorTypeAdmin:
+		return true
+	case CommandAuditEventActorTypeDevice:
+		return true
+	case CommandAuditEventActorTypeSystem:
+		return true
+	case CommandAuditEventActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommandResultStatus.
 const (
-	CANCELLED CommandResultStatus = "CANCELLED"
-	DUPLICATE CommandResultStatus = "DUPLICATE"
-	ENPROCESO CommandResultStatus = "EN_PROCESO"
-	EXPIRED   CommandResultStatus = "EXPIRED"
-	FAILED    CommandResultStatus = "FAILED"
-	SUCCEEDED CommandResultStatus = "SUCCEEDED"
+	CommandResultStatusCANCELLED CommandResultStatus = "CANCELLED"
+	CommandResultStatusDUPLICATE CommandResultStatus = "DUPLICATE"
+	CommandResultStatusENPROCESO CommandResultStatus = "EN_PROCESO"
+	CommandResultStatusEXPIRED   CommandResultStatus = "EXPIRED"
+	CommandResultStatusFAILED    CommandResultStatus = "FAILED"
+	CommandResultStatusSUCCEEDED CommandResultStatus = "SUCCEEDED"
 )
 
 // Valid indicates whether the value is a known member of the CommandResultStatus enum.
 func (e CommandResultStatus) Valid() bool {
 	switch e {
-	case CANCELLED:
+	case CommandResultStatusCANCELLED:
 		return true
-	case DUPLICATE:
+	case CommandResultStatusDUPLICATE:
 		return true
-	case ENPROCESO:
+	case CommandResultStatusENPROCESO:
 		return true
-	case EXPIRED:
+	case CommandResultStatusEXPIRED:
 		return true
-	case FAILED:
+	case CommandResultStatusFAILED:
 		return true
-	case SUCCEEDED:
+	case CommandResultStatusSUCCEEDED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandResultRecordStatus.
+const (
+	CommandResultRecordStatusCANCELLED CommandResultRecordStatus = "CANCELLED"
+	CommandResultRecordStatusEXPIRED   CommandResultRecordStatus = "EXPIRED"
+	CommandResultRecordStatusFAILED    CommandResultRecordStatus = "FAILED"
+	CommandResultRecordStatusSUCCEEDED CommandResultRecordStatus = "SUCCEEDED"
+)
+
+// Valid indicates whether the value is a known member of the CommandResultRecordStatus enum.
+func (e CommandResultRecordStatus) Valid() bool {
+	switch e {
+	case CommandResultRecordStatusCANCELLED:
+		return true
+	case CommandResultRecordStatusEXPIRED:
+		return true
+	case CommandResultRecordStatusFAILED:
+		return true
+	case CommandResultRecordStatusSUCCEEDED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandTargetStatus.
+const (
+	CommandTargetStatusACKED      CommandTargetStatus = "ACKED"
+	CommandTargetStatusCANCELLED  CommandTargetStatus = "CANCELLED"
+	CommandTargetStatusDISPATCHED CommandTargetStatus = "DISPATCHED"
+	CommandTargetStatusDUPLICATE  CommandTargetStatus = "DUPLICATE"
+	CommandTargetStatusENPROCESO  CommandTargetStatus = "EN_PROCESO"
+	CommandTargetStatusEXPIRED    CommandTargetStatus = "EXPIRED"
+	CommandTargetStatusFAILED     CommandTargetStatus = "FAILED"
+	CommandTargetStatusQUEUED     CommandTargetStatus = "QUEUED"
+	CommandTargetStatusRUNNING    CommandTargetStatus = "RUNNING"
+	CommandTargetStatusSUCCEEDED  CommandTargetStatus = "SUCCEEDED"
+)
+
+// Valid indicates whether the value is a known member of the CommandTargetStatus enum.
+func (e CommandTargetStatus) Valid() bool {
+	switch e {
+	case CommandTargetStatusACKED:
+		return true
+	case CommandTargetStatusCANCELLED:
+		return true
+	case CommandTargetStatusDISPATCHED:
+		return true
+	case CommandTargetStatusDUPLICATE:
+		return true
+	case CommandTargetStatusENPROCESO:
+		return true
+	case CommandTargetStatusEXPIRED:
+		return true
+	case CommandTargetStatusFAILED:
+		return true
+	case CommandTargetStatusQUEUED:
+		return true
+	case CommandTargetStatusRUNNING:
+		return true
+	case CommandTargetStatusSUCCEEDED:
 		return true
 	default:
 		return false
@@ -247,6 +403,24 @@ const (
 func (e ContextResponseTokenType) Valid() bool {
 	switch e {
 	case ContextResponseTokenTypeBearer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateCommandRequestType.
+const (
+	CreateCommandRequestTypeReboot     CreateCommandRequestType = "reboot"
+	CreateCommandRequestTypeScreenshot CreateCommandRequestType = "screenshot"
+)
+
+// Valid indicates whether the value is a known member of the CreateCommandRequestType enum.
+func (e CreateCommandRequestType) Valid() bool {
+	switch e {
+	case CreateCommandRequestTypeReboot:
+		return true
+	case CreateCommandRequestTypeScreenshot:
 		return true
 	default:
 		return false
@@ -863,6 +1037,60 @@ type ClientList struct {
 	Clients []Client `json:"clients"`
 }
 
+// Command defines model for Command.
+type Command struct {
+	CreatedAt      *time.Time             `json:"createdAt,omitempty"`
+	ExpiresAt      *time.Time             `json:"expiresAt,omitempty"`
+	Id             openapi_types.UUID     `json:"id"`
+	IdempotencyKey *string                `json:"idempotencyKey,omitempty"`
+	IssuedAt       *time.Time             `json:"issuedAt,omitempty"`
+	KeyId          *string                `json:"keyId,omitempty"`
+	Nonce          *string                `json:"nonce,omitempty"`
+	Payload        *map[string]any        `json:"payload,omitempty"`
+	Results        *[]CommandResultRecord `json:"results,omitempty"`
+	Signature      *string                `json:"signature,omitempty"`
+	Status         CommandStatus          `json:"status"`
+	Targets        []CommandTarget        `json:"targets"`
+	Type           CommandType            `json:"type"`
+}
+
+// CommandStatus defines model for Command.Status.
+type CommandStatus string
+
+// CommandType defines model for Command.Type.
+type CommandType string
+
+// CommandAuditEvent defines model for CommandAuditEvent.
+type CommandAuditEvent struct {
+	Action     string                     `json:"action"`
+	ActorId    *string                    `json:"actorId,omitempty"`
+	ActorType  CommandAuditEventActorType `json:"actorType"`
+	CreatedAt  time.Time                  `json:"createdAt"`
+	EntityId   *string                    `json:"entityId,omitempty"`
+	EntityType *string                    `json:"entityType,omitempty"`
+	Id         openapi_types.UUID         `json:"id"`
+	Payload    *map[string]any            `json:"payload,omitempty"`
+}
+
+// CommandAuditEventActorType defines model for CommandAuditEvent.ActorType.
+type CommandAuditEventActorType string
+
+// CommandAuditList defines model for CommandAuditList.
+type CommandAuditList struct {
+	Events []CommandAuditEvent `json:"events"`
+}
+
+// CommandList defines model for CommandList.
+type CommandList struct {
+	Commands []Command `json:"commands"`
+}
+
+// CommandResponse defines model for CommandResponse.
+type CommandResponse struct {
+	Command   Command `json:"command"`
+	Duplicate bool    `json:"duplicate"`
+}
+
 // CommandResult defines model for CommandResult.
 type CommandResult struct {
 	ErrorText  *string             `json:"errorText,omitempty"`
@@ -875,6 +1103,31 @@ type CommandResult struct {
 
 // CommandResultStatus defines model for CommandResult.Status.
 type CommandResultStatus string
+
+// CommandResultRecord defines model for CommandResultRecord.
+type CommandResultRecord struct {
+	DeviceId   openapi_types.UUID        `json:"deviceId"`
+	ErrorText  *string                   `json:"errorText,omitempty"`
+	ExitCode   *int                      `json:"exitCode,omitempty"`
+	FinishedAt *time.Time                `json:"finishedAt,omitempty"`
+	OutputText *string                   `json:"outputText,omitempty"`
+	StartedAt  *time.Time                `json:"startedAt,omitempty"`
+	Status     CommandResultRecordStatus `json:"status"`
+}
+
+// CommandResultRecordStatus defines model for CommandResultRecord.Status.
+type CommandResultRecordStatus string
+
+// CommandTarget defines model for CommandTarget.
+type CommandTarget struct {
+	Attempts int                 `json:"attempts"`
+	DeviceId openapi_types.UUID  `json:"deviceId"`
+	LockedAt *time.Time          `json:"lockedAt,omitempty"`
+	Status   CommandTargetStatus `json:"status"`
+}
+
+// CommandTargetStatus defines model for CommandTarget.Status.
+type CommandTargetStatus string
 
 // ContentRef defines model for ContentRef.
 type ContentRef struct {
@@ -905,6 +1158,18 @@ type ContextSwitchRequest struct {
 type CreateClientRequest struct {
 	Name string `json:"name"`
 }
+
+// CreateCommandRequest defines model for CreateCommandRequest.
+type CreateCommandRequest struct {
+	DeviceId       openapi_types.UUID       `json:"deviceId"`
+	IdempotencyKey *string                  `json:"idempotencyKey,omitempty"`
+	Payload        *map[string]any          `json:"payload,omitempty"`
+	TtlSeconds     *int                     `json:"ttlSeconds,omitempty"`
+	Type           CreateCommandRequestType `json:"type"`
+}
+
+// CreateCommandRequestType defines model for CreateCommandRequest.Type.
+type CreateCommandRequestType string
 
 // CreateDeviceRequest defines model for CreateDeviceRequest.
 type CreateDeviceRequest struct {
@@ -1009,6 +1274,11 @@ type DeviceStatus string
 // DeviceList defines model for DeviceList.
 type DeviceList struct {
 	Devices []Device `json:"devices"`
+	Limit   *int     `json:"limit,omitempty"`
+	Offset  *int     `json:"offset,omitempty"`
+
+	// Total Total de dispositivos visibles tras aplicar filtros (antes de paginar).
+	Total *int `json:"total,omitempty"`
 }
 
 // EnrollRequest defines model for EnrollRequest.
@@ -1032,6 +1302,7 @@ type EnrollResponse struct {
 	MinAgentVersion  *string             `json:"minAgentVersion,omitempty"`
 	MinPlayerVersion *string             `json:"minPlayerVersion,omitempty"`
 	ProfileId        *openapi_types.UUID `json:"profileId,omitempty"`
+	TenantId         *openapi_types.UUID `json:"tenantId,omitempty"`
 	Token            string              `json:"token"`
 }
 
@@ -1099,8 +1370,14 @@ type HeartbeatResponse struct {
 	ManifestUrl     *string                        `json:"manifestUrl,omitempty"`
 	PendingCommands *[]struct {
 		CommandId *openapi_types.UUID `json:"commandId,omitempty"`
+		DeviceId  *openapi_types.UUID `json:"deviceId,omitempty"`
 		ExpiresAt *time.Time          `json:"expiresAt,omitempty"`
+		IssuedAt  *time.Time          `json:"issuedAt,omitempty"`
+		KeyId     *string             `json:"keyId,omitempty"`
+		Nonce     *string             `json:"nonce,omitempty"`
 		Payload   *map[string]any     `json:"payload,omitempty"`
+		Signature *string             `json:"signature,omitempty"`
+		TenantId  *openapi_types.UUID `json:"tenantId,omitempty"`
 		Type      *string             `json:"type,omitempty"`
 	} `json:"pendingCommands,omitempty"`
 }
@@ -1357,6 +1634,11 @@ type Unauthorized = ErrorResponse
 // PostAgentUpdates202JSONResponseBodyStatus defines model for PostAgentUpdates202JSONResponseBody.Status.
 type PostAgentUpdates202JSONResponseBodyStatus string
 
+// ListCommandsParams defines parameters for ListCommands.
+type ListCommandsParams struct {
+	DeviceId *openapi_types.UUID `form:"deviceId,omitempty" json:"deviceId,omitempty"`
+}
+
 // GetContentManifestParams defines parameters for GetContentManifest.
 type GetContentManifestParams struct {
 	ProfileVersion *int `form:"profileVersion,omitempty" json:"profileVersion,omitempty"`
@@ -1366,6 +1648,16 @@ type GetContentManifestParams struct {
 type GetDeviceDesiredStateParams struct {
 	// IfNoneMatch ETag de la última revision conocida (p. ej. "42")
 	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// ListDevicesParams defines parameters for ListDevices.
+type ListDevicesParams struct {
+	// Status Filtra por estado (unassigned, online, stale, offline, retired).
+	Status    *string             `form:"status,omitempty" json:"status,omitempty"`
+	ProjectId *openapi_types.UUID `form:"projectId,omitempty" json:"projectId,omitempty"`
+	SiteId    *openapi_types.UUID `form:"siteId,omitempty" json:"siteId,omitempty"`
+	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset    *int                `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // PostAgentUpdatesJSONRequestBody defines body for PostAgentUpdates for application/json ContentType.
@@ -1388,6 +1680,9 @@ type RefreshSessionJSONRequestBody = RefreshRequest
 
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
 type CreateClientJSONRequestBody = CreateClientRequest
+
+// CreateCommandJSONRequestBody defines body for CreateCommand for application/json ContentType.
+type CreateCommandJSONRequestBody = CreateCommandRequest
 
 // PostCommandsCommandIdResultJSONRequestBody defines body for PostCommandsCommandIdResult for application/json ContentType.
 type PostCommandsCommandIdResultJSONRequestBody = CommandResult
@@ -1610,10 +1905,44 @@ type ClientInterface interface {
 	// Corresponds with POST /clients (the `CreateClient` operationId).
 	CreateClient(ctx context.Context, body CreateClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCommands Listar comandos del cliente activo
+	//
+	// Corresponds with GET /commands (the `ListCommands` operationId).
+	ListCommands(ctx context.Context, params *ListCommandsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCommandWithBody Crear, firmar y encolar comando
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /commands (the `CreateCommand` operationId).
+	CreateCommandWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCommand Crear, firmar y encolar comando
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /commands (the `CreateCommand` operationId).
+	CreateCommand(ctx context.Context, body CreateCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCommand Obtener estado y resultado de comando
+	//
+	// Corresponds with GET /commands/{commandId} (the `GetCommand` operationId).
+	GetCommand(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostCommandsCommandIdAck ACK de comando (en curso)
 	//
 	// Corresponds with POST /commands/{commandId}/ack (the `PostCommandsCommandIdAck` operationId).
 	PostCommandsCommandIdAck(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCommandAudit Obtener eventos de auditoría de un comando visible
+	//
+	// Corresponds with GET /commands/{commandId}/audit (the `GetCommandAudit` operationId).
+	GetCommandAudit(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelCommand Cancelar comando no terminal
+	//
+	// Corresponds with POST /commands/{commandId}/cancel (the `CancelCommand` operationId).
+	CancelCommand(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostCommandsCommandIdResultWithBody Resultado de comando
 	//
@@ -1687,10 +2016,10 @@ type ClientInterface interface {
 	// Corresponds with POST /device/state (the `PostDeviceState` operationId).
 	PostDeviceState(ctx context.Context, body PostDeviceStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListDevices Listar dispositivos del cliente activo
+	// ListDevices Listar dispositivos del cliente activo (paginado y filtrable)
 	//
 	// Corresponds with GET /devices (the `ListDevices` operationId).
-	ListDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListDevices(ctx context.Context, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateDeviceWithBody Registrar dispositivo (sin enrolar)
 	//
@@ -2111,11 +2440,105 @@ func (c *APIClient) CreateClient(ctx context.Context, body CreateClientJSONReque
 	return c.Client.Do(req)
 }
 
+// ListCommands Listar comandos del cliente activo
+//
+// Corresponds with GET /commands (the `ListCommands` operationId).
+func (c *APIClient) ListCommands(ctx context.Context, params *ListCommandsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCommandsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCommandWithBody Crear, firmar y encolar comando
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /commands (the `CreateCommand` operationId).
+func (c *APIClient) CreateCommandWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCommandRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCommand Crear, firmar y encolar comando
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /commands (the `CreateCommand` operationId).
+func (c *APIClient) CreateCommand(ctx context.Context, body CreateCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCommandRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCommand Obtener estado y resultado de comando
+//
+// Corresponds with GET /commands/{commandId} (the `GetCommand` operationId).
+func (c *APIClient) GetCommand(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCommandRequest(c.Server, commandId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostCommandsCommandIdAck ACK de comando (en curso)
 //
 // Corresponds with POST /commands/{commandId}/ack (the `PostCommandsCommandIdAck` operationId).
 func (c *APIClient) PostCommandsCommandIdAck(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostCommandsCommandIdAckRequest(c.Server, commandId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCommandAudit Obtener eventos de auditoría de un comando visible
+//
+// Corresponds with GET /commands/{commandId}/audit (the `GetCommandAudit` operationId).
+func (c *APIClient) GetCommandAudit(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCommandAuditRequest(c.Server, commandId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelCommand Cancelar comando no terminal
+//
+// Corresponds with POST /commands/{commandId}/cancel (the `CancelCommand` operationId).
+func (c *APIClient) CancelCommand(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelCommandRequest(c.Server, commandId)
 	if err != nil {
 		return nil, err
 	}
@@ -2298,11 +2721,11 @@ func (c *APIClient) PostDeviceState(ctx context.Context, body PostDeviceStateJSO
 	return c.Client.Do(req)
 }
 
-// ListDevices Listar dispositivos del cliente activo
+// ListDevices Listar dispositivos del cliente activo (paginado y filtrable)
 //
 // Corresponds with GET /devices (the `ListDevices` operationId).
-func (c *APIClient) ListDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListDevicesRequest(c.Server)
+func (c *APIClient) ListDevices(ctx context.Context, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDevicesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3022,6 +3445,134 @@ func NewCreateClientRequestWithBody(server string, contentType string, body io.R
 	return req, nil
 }
 
+// NewListCommandsRequest constructs an http.Request for the ListCommands method
+func NewListCommandsRequest(server string, params *ListCommandsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/commands"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DeviceId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deviceId", *params.DeviceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCommandRequest calls the generic CreateCommand builder with application/json body
+func NewCreateCommandRequest(server string, body CreateCommandJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCommandRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateCommandRequestWithBody constructs an http.Request for the CreateCommand method, with any body, and a specified content type
+func NewCreateCommandRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/commands"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCommandRequest constructs an http.Request for the GetCommand method
+func NewGetCommandRequest(server string, commandId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "commandId", commandId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/commands/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostCommandsCommandIdAckRequest constructs an http.Request for the PostCommandsCommandIdAck method
 func NewPostCommandsCommandIdAckRequest(server string, commandId openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -3039,6 +3590,74 @@ func NewPostCommandsCommandIdAckRequest(server string, commandId openapi_types.U
 	}
 
 	operationPath := "/commands/" + pathParam0 + "/ack"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCommandAuditRequest constructs an http.Request for the GetCommandAudit method
+func NewGetCommandAuditRequest(server string, commandId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "commandId", commandId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/commands/" + pathParam0 + "/audit"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelCommandRequest constructs an http.Request for the CancelCommand method
+func NewCancelCommandRequest(server string, commandId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "commandId", commandId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/commands/" + pathParam0 + "/cancel"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -3320,7 +3939,7 @@ func NewPostDeviceStateRequestWithBody(server string, contentType string, body i
 }
 
 // NewListDevicesRequest constructs an http.Request for the ListDevices method
-func NewListDevicesRequest(server string) (*http.Request, error) {
+func NewListDevicesRequest(server string, params *ListDevicesParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -3336,6 +3955,81 @@ func NewListDevicesRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectId", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SiteId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "siteId", *params.SiteId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -4026,12 +4720,54 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /clients (the `CreateClient` operationId).
 	CreateClientWithResponse(ctx context.Context, body CreateClientJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClientResponse, error)
 
+	// ListCommandsWithResponse Listar comandos del cliente activo
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /commands (the `ListCommands` operationId).
+	ListCommandsWithResponse(ctx context.Context, params *ListCommandsParams, reqEditors ...RequestEditorFn) (*ListCommandsResponse, error)
+
+	// CreateCommandWithBodyWithResponse Crear, firmar y encolar comando
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /commands (the `CreateCommand` operationId).
+	CreateCommandWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCommandResponse, error)
+
+	// CreateCommandWithResponse Crear, firmar y encolar comando
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /commands (the `CreateCommand` operationId).
+	CreateCommandWithResponse(ctx context.Context, body CreateCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCommandResponse, error)
+
+	// GetCommandWithResponse Obtener estado y resultado de comando
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /commands/{commandId} (the `GetCommand` operationId).
+	GetCommandWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetCommandResponse, error)
+
 	// PostCommandsCommandIdAckWithResponse ACK de comando (en curso)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /commands/{commandId}/ack (the `PostCommandsCommandIdAck` operationId).
 	PostCommandsCommandIdAckWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostCommandsCommandIdAckResponse, error)
+
+	// GetCommandAuditWithResponse Obtener eventos de auditoría de un comando visible
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /commands/{commandId}/audit (the `GetCommandAudit` operationId).
+	GetCommandAuditWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetCommandAuditResponse, error)
+
+	// CancelCommandWithResponse Cancelar comando no terminal
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /commands/{commandId}/cancel (the `CancelCommand` operationId).
+	CancelCommandWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelCommandResponse, error)
 
 	// PostCommandsCommandIdResultWithBodyWithResponse Resultado de comando
 	//
@@ -4109,12 +4845,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /device/state (the `PostDeviceState` operationId).
 	PostDeviceStateWithResponse(ctx context.Context, body PostDeviceStateJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDeviceStateResponse, error)
 
-	// ListDevicesWithResponse Listar dispositivos del cliente activo
+	// ListDevicesWithResponse Listar dispositivos del cliente activo (paginado y filtrable)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /devices (the `ListDevices` operationId).
-	ListDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error)
+	ListDevicesWithResponse(ctx context.Context, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error)
 
 	// CreateDeviceWithBodyWithResponse Registrar dispositivo (sin enrolar)
 	//
@@ -4822,6 +5558,227 @@ func (r CreateClientResponse) ContentType() string {
 	return ""
 }
 
+type ListCommandsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CommandList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCommandsResponse) GetJSON200() *CommandList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCommandsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCommandsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCommandsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCommandsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCommandsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCommandsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCommandsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCommandsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCommandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CommandResponse
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CommandResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateCommandResponse) GetJSON200() *CommandResponse {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCommandResponse) GetJSON201() *CommandResponse {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateCommandResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateCommandResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateCommandResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateCommandResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateCommandResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCommandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCommandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCommandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCommandResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCommandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Command
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCommandResponse) GetJSON200() *Command {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCommandResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCommandResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCommandResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCommandResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCommandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCommandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCommandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCommandResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostCommandsCommandIdAckResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4857,6 +5814,151 @@ func (r PostCommandsCommandIdAckResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostCommandsCommandIdAckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCommandAuditResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CommandAuditList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCommandAuditResponse) GetJSON200() *CommandAuditList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCommandAuditResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCommandAuditResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCommandAuditResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCommandAuditResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCommandAuditResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCommandAuditResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCommandAuditResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCommandAuditResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelCommandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Command
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelCommandResponse) GetJSON200() *Command {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CancelCommandResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CancelCommandResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelCommandResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelCommandResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CancelCommandResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelCommandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelCommandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelCommandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelCommandResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5183,6 +6285,8 @@ type ListDevicesResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *DeviceList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -5192,6 +6296,11 @@ type ListDevicesResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListDevicesResponse) GetJSON200() *DeviceList {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDevicesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -6410,6 +7519,58 @@ func (c *ClientWithResponses) CreateClientWithResponse(ctx context.Context, body
 	return ParseCreateClientResponse(rsp)
 }
 
+// ListCommandsWithResponse Listar comandos del cliente activo
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /commands (the `ListCommands` operationId).
+func (c *ClientWithResponses) ListCommandsWithResponse(ctx context.Context, params *ListCommandsParams, reqEditors ...RequestEditorFn) (*ListCommandsResponse, error) {
+	rsp, err := c.ListCommands(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCommandsResponse(rsp)
+}
+
+// CreateCommandWithBodyWithResponse Crear, firmar y encolar comando
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /commands (the `CreateCommand` operationId).
+func (c *ClientWithResponses) CreateCommandWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCommandResponse, error) {
+	rsp, err := c.CreateCommandWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCommandResponse(rsp)
+}
+
+// CreateCommandWithResponse Crear, firmar y encolar comando
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /commands (the `CreateCommand` operationId).
+func (c *ClientWithResponses) CreateCommandWithResponse(ctx context.Context, body CreateCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCommandResponse, error) {
+	rsp, err := c.CreateCommand(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCommandResponse(rsp)
+}
+
+// GetCommandWithResponse Obtener estado y resultado de comando
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /commands/{commandId} (the `GetCommand` operationId).
+func (c *ClientWithResponses) GetCommandWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetCommandResponse, error) {
+	rsp, err := c.GetCommand(ctx, commandId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCommandResponse(rsp)
+}
+
 // PostCommandsCommandIdAckWithResponse ACK de comando (en curso)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6421,6 +7582,32 @@ func (c *ClientWithResponses) PostCommandsCommandIdAckWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParsePostCommandsCommandIdAckResponse(rsp)
+}
+
+// GetCommandAuditWithResponse Obtener eventos de auditoría de un comando visible
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /commands/{commandId}/audit (the `GetCommandAudit` operationId).
+func (c *ClientWithResponses) GetCommandAuditWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetCommandAuditResponse, error) {
+	rsp, err := c.GetCommandAudit(ctx, commandId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCommandAuditResponse(rsp)
+}
+
+// CancelCommandWithResponse Cancelar comando no terminal
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /commands/{commandId}/cancel (the `CancelCommand` operationId).
+func (c *ClientWithResponses) CancelCommandWithResponse(ctx context.Context, commandId openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelCommandResponse, error) {
+	rsp, err := c.CancelCommand(ctx, commandId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelCommandResponse(rsp)
 }
 
 // PostCommandsCommandIdResultWithBodyWithResponse Resultado de comando
@@ -6559,13 +7746,13 @@ func (c *ClientWithResponses) PostDeviceStateWithResponse(ctx context.Context, b
 	return ParsePostDeviceStateResponse(rsp)
 }
 
-// ListDevicesWithResponse Listar dispositivos del cliente activo
+// ListDevicesWithResponse Listar dispositivos del cliente activo (paginado y filtrable)
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /devices (the `ListDevices` operationId).
-func (c *ClientWithResponses) ListDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error) {
-	rsp, err := c.ListDevices(ctx, reqEditors...)
+func (c *ClientWithResponses) ListDevicesWithResponse(ctx context.Context, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error) {
+	rsp, err := c.ListDevices(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -7258,6 +8445,182 @@ func ParseCreateClientResponse(rsp *http.Response) (*CreateClientResponse, error
 	return response, nil
 }
 
+// ParseListCommandsResponse parses an HTTP response from a ListCommandsWithResponse call
+func ParseListCommandsResponse(rsp *http.Response) (*ListCommandsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCommandsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CommandList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCommandResponse parses an HTTP response from a CreateCommandWithResponse call
+func ParseCreateCommandResponse(rsp *http.Response) (*CreateCommandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCommandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CommandResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CommandResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCommandResponse parses an HTTP response from a GetCommandWithResponse call
+func ParseGetCommandResponse(rsp *http.Response) (*GetCommandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCommandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Command
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePostCommandsCommandIdAckResponse parses an HTTP response from a PostCommandsCommandIdAckWithResponse call
 func ParsePostCommandsCommandIdAckResponse(rsp *http.Response) (*PostCommandsCommandIdAckResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7284,6 +8647,121 @@ func ParsePostCommandsCommandIdAckResponse(rsp *http.Response) (*PostCommandsCom
 			return nil, err
 		}
 		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCommandAuditResponse parses an HTTP response from a GetCommandAuditWithResponse call
+func ParseGetCommandAuditResponse(rsp *http.Response) (*GetCommandAuditResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCommandAuditResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CommandAuditList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelCommandResponse parses an HTTP response from a CancelCommandWithResponse call
+func ParseCancelCommandResponse(rsp *http.Response) (*CancelCommandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelCommandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Command
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -7553,6 +9031,13 @@ func ParseListDevicesResponse(rsp *http.Response) (*ListDevicesResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

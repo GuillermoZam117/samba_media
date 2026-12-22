@@ -18,7 +18,7 @@ var (
 
 func TestPermissionsForRoleAreSortedAndIsolated(t *testing.T) {
 	perms := PermissionsForRole(RoleOperator)
-	want := []string{PermDevicesRead, PermEnrollmentsWrite, PermProjectsRead, PermSitesRead}
+	want := []string{PermCommandsRead, PermCommandsWrite, PermDevicesRead, PermEnrollmentsWrite, PermProjectsRead, PermSitesRead}
 	if !reflect.DeepEqual(perms, want) {
 		t.Errorf("PermissionsForRole(operator) = %v, want %v", perms, want)
 	}
@@ -54,6 +54,8 @@ func TestEffectivePermissionsUnionsOverlappingMemberships(t *testing.T) {
 	}}
 	got := access.EffectivePermissions(clientA)
 	want := []string{
+		PermCommandsRead,
+		PermCommandsWrite,
 		PermDevicesRead,
 		PermDevicesWrite,
 		PermEnrollmentsWrite,

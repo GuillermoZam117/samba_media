@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,9 @@ type createSiteRequest struct {
 
 type deviceList struct {
 	Devices []store.Device `json:"devices"`
+	Total   int            `json:"total"`
+	Limit   int            `json:"limit"`
+	Offset  int            `json:"offset"`
 }
 
 type createDeviceRequest struct {
@@ -326,13 +330,81 @@ func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	devices, err := s.store.ListDevices(r.Context(), id.TenantContext(), scope)
+	q := r.URL.Query()
+	statusFilter := strings.TrimSpace(q.Get("status"))
+	switch statusFilter {
+	case "", "unassigned", "online", "stale", "offline", "retired":
+	default:
+		writeError(w, r, http.StatusBadRequest, "validation_error", "status filter is invalid", nil)
+		return
+	}
+	var projectFilter, siteFilter *uuid.UUID
+	if raw := strings.TrimSpace(q.Get("projectId")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			writeError(w, r, http.StatusBadRequest, "validation_error", "projectId must be a valid UUID", nil)
+			return
+		}
+		projectFilter = &parsed
+	}
+	if raw := strings.TrimSpace(q.Get("siteId")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			writeError(w, r, http.StatusBadRequest, "validation_error", "siteId must be a valid UUID", nil)
+			return
+		}
+		siteFilter = &parsed
+	}
+	limit := 100
+	if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 200 {
+			writeError(w, r, http.StatusBadRequest, "validation_error", "limit must be an integer between 1 and 200", nil)
+			return
+		}
+		limit = parsed
+	}
+	offset := 0
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 0 {
+			writeError(w, r, http.StatusBadRequest, "validation_error", "offset must be a non-negative integer", nil)
+			return
+		}
+		offset = parsed
+	}
+	all, err := s.store.ListDevices(r.Context(), id.TenantContext(), scope)
 	if err != nil {
 		s.logger.Error("list devices failed", "request_id", requestIDFrom(r), "error", err)
 		writeError(w, r, http.StatusInternalServerError, "internal_error", "internal server error", nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, deviceList{Devices: devices})
+	filtered := make([]store.Device, 0, len(all))
+	for _, d := range all {
+		if !scopeAllowsDevice(scope, &d) {
+			continue
+		}
+		if statusFilter != "" && d.Status != statusFilter {
+			continue
+		}
+		if projectFilter != nil && (d.ProjectID == nil || *d.ProjectID != *projectFilter) {
+			continue
+		}
+		if siteFilter != nil && (d.SiteID == nil || *d.SiteID != *siteFilter) {
+			continue
+		}
+		filtered = append(filtered, d)
+	}
+	total := len(filtered)
+	page := make([]store.Device, 0)
+	if offset < total {
+		end := offset + limit
+		if end > total {
+			end = total
+		}
+		page = filtered[offset:end]
+	}
+	writeJSON(w, http.StatusOK, deviceList{Devices: page, Total: total, Limit: limit, Offset: offset})
 }
 
 func (s *Server) handleCreateDevice(w http.ResponseWriter, r *http.Request) {

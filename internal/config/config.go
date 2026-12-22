@@ -28,6 +28,9 @@ type Config struct {
 	DeviceOfflineAfter  time.Duration
 	DeviceHysteresis    time.Duration
 	DeviceSweepInterval time.Duration
+
+	CommandKeyID      string
+	CommandSigningKey string
 }
 
 // Defaults used when environment variables are not set.
@@ -65,11 +68,13 @@ func LoadFrom(lookup func(string) (string, bool)) (*Config, error) {
 	}
 
 	cfg := &Config{
-		Env:             get("APP_ENV", "development"),
-		HTTPAddr:        get("HTTP_ADDR", DefaultHTTPAddr),
-		DatabaseURL:     get("DATABASE_URL", ""),
-		JWTSigningKey:   get("JWT_SIGNING_KEY", ""),
-		RequireAdminMFA: true,
+		Env:               get("APP_ENV", "development"),
+		HTTPAddr:          get("HTTP_ADDR", DefaultHTTPAddr),
+		DatabaseURL:       get("DATABASE_URL", ""),
+		JWTSigningKey:     get("JWT_SIGNING_KEY", ""),
+		RequireAdminMFA:   true,
+		CommandKeyID:      get("COMMAND_KEY_ID", "dev-1"),
+		CommandSigningKey: get("COMMAND_SIGNING_KEY", ""),
 	}
 
 	var err error
@@ -148,6 +153,12 @@ func (c *Config) Validate() error {
 	}
 	if c.DeviceSweepInterval <= 0 {
 		return errors.New("config: DEVICE_SWEEP_INTERVAL must be positive")
+	}
+	if strings.TrimSpace(c.CommandKeyID) == "" {
+		return errors.New("config: COMMAND_KEY_ID is required")
+	}
+	if strings.EqualFold(c.Env, "production") && strings.TrimSpace(c.CommandSigningKey) == "" {
+		return errors.New("config: COMMAND_SIGNING_KEY is required in production")
 	}
 	return nil
 }

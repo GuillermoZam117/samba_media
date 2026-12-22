@@ -54,6 +54,7 @@ func defaultTestConfig(dbDSN string) *config.Config {
 		DeviceOfflineAfter:  10 * time.Minute,
 		DeviceHysteresis:    5 * time.Second,
 		DeviceSweepInterval: 30 * time.Second,
+		CommandKeyID:        "dev-1",
 	}
 }
 
@@ -407,7 +408,7 @@ func TestIntegrationOperatorLoginAndTenantIsolation(t *testing.T) {
 		t.Fatalf("sites = %s, want 2", sites.GetBody())
 	}
 
-	devices, err := env.v1.ListDevicesWithResponse(ctx, bearer(token))
+	devices, err := env.v1.ListDevicesWithResponse(ctx, nil, bearer(token))
 	if err != nil {
 		t.Fatalf("ListDevices: %v", err)
 	}
@@ -1011,7 +1012,7 @@ func TestIntegrationPlatformAdminContextSwitchEnrollmentAndHeartbeat(t *testing.
 	}
 	requireErrorCode(t, "GET /devices/B in context A", crossDevice.StatusCode(), http.StatusForbidden, crossDevice.JSON403, "forbidden")
 
-	devicesA, err := env.v1.ListDevicesWithResponse(ctx, bearer(tokenA))
+	devicesA, err := env.v1.ListDevicesWithResponse(ctx, nil, bearer(tokenA))
 	if err != nil {
 		t.Fatalf("ListDevices(A): %v", err)
 	}
@@ -1080,7 +1081,7 @@ func TestIntegrationPlatformAdminContextSwitchEnrollmentAndHeartbeat(t *testing.
 	}
 	requireErrorCode(t, "GET /projects/A2 as site technician", techOutOfScope.StatusCode(), http.StatusForbidden, techOutOfScope.JSON403, "forbidden")
 
-	techDevices, err := env.v1.ListDevicesWithResponse(ctx, bearer(techToken))
+	techDevices, err := env.v1.ListDevicesWithResponse(ctx, nil, bearer(techToken))
 	if err != nil {
 		t.Fatalf("ListDevices(tech): %v", err)
 	}

@@ -45,6 +45,21 @@ func TestLoadFromDefaults(t *testing.T) {
 		cfg.DeviceHysteresis != DefaultDeviceHysteresis || cfg.DeviceSweepInterval != DefaultDeviceSweepInterval {
 		t.Errorf("device liveness defaults = %v/%v/%v/%v", cfg.DeviceStaleAfter, cfg.DeviceOfflineAfter, cfg.DeviceHysteresis, cfg.DeviceSweepInterval)
 	}
+	if cfg.CommandKeyID != "dev-1" || cfg.CommandSigningKey != "" {
+		t.Errorf("command signing defaults = %q/%q", cfg.CommandKeyID, cfg.CommandSigningKey)
+	}
+}
+
+func TestLoadFromProductionRequiresCommandSigningKey(t *testing.T) {
+	env := baseEnv()
+	env["APP_ENV"] = "production"
+	if _, err := LoadFrom(mapLookup(env)); err == nil || !strings.Contains(err.Error(), "COMMAND_SIGNING_KEY") {
+		t.Fatalf("production without COMMAND_SIGNING_KEY error = %v", err)
+	}
+	env["COMMAND_SIGNING_KEY"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	if _, err := LoadFrom(mapLookup(env)); err != nil {
+		t.Fatalf("production with signing key: %v", err)
+	}
 }
 
 func TestLoadFromRejectsMissingDatabaseURL(t *testing.T) {
