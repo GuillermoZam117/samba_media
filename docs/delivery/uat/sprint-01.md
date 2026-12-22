@@ -1,13 +1,13 @@
 # Lista de UAT — Sprint S1
 
 - **Estado:** **NO EJECUTADA — SIN FIRMA**
-- **Entorno:** No disponible (sin staging/piloto)
-- **Datos de prueba:** No disponibles
+- **Entorno:** Staging/piloto **no disponible**; existe entorno local dev (`make bootstrap` + seed) solo para prechecks automatizados.
+- **Datos de prueba:** Locales dev disponibles (tenant A/B, operador, admin MFA); equipos piloto Windows/Linux **pendientes**.
 - **Responsable:** PO/cliente — pendiente de asignación
 - **Fecha de ejecución:** —
-- **Referencias:** [Sprint plan](../sprints/sprint-01.md) · [Set de pruebas](../qa/sprint-01/README.md) · [Gate](../sprints/sprint-01-gate.md) · [Backlog](../backlog.md)
+- **Referencias:** [Sprint plan](../sprints/sprint-01.md) · [Set de pruebas](../qa/sprint-01/README.md) · [Gate](../sprints/sprint-01-gate.md) · [Backlog](../backlog.md) · [Evidencia local](../evidence/sprint-01/RESULTS.md)
 
-> Regla: todos los casos deben ejecutarse en un entorno representativo y estar firmados por el PO/cliente. No se acepta "aprobado con pendientes" ni waiver para UAT de impacto directo al cliente.
+> Regla: todos los casos deben ejecutarse en un entorno representativo y estar firmados por el PO/cliente. No se acepta "aprobado con pendientes" ni waiver para UAT de impacto directo al cliente. La automatización local **no sustituye** la UAT de piloto.
 
 ## 1. Casos de UAT
 
@@ -24,15 +24,28 @@
 | UAT-S1-009-01 | [US-009](../user-stories/US-009.md) | Piloto con 1–2 equipos enrolados (Windows/Linux). | Los equipos se ven online, se captura screenshot y se reinicia con evidencia. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
 | UAT-S1-009-02 | [US-009](../user-stories/US-009.md) | Se apaga un equipo del piloto. | El panel lo muestra offline tras el umbral y no genera falsos positivos. | Pendiente (staging/piloto) | NO EJECUTADO | — | Pendiente PO/cliente |
 
-## 2. Defectos encontrados
+**Resumen UAT:** 0/10 ejecutados; 10 pendientes; 0 firmados.
 
-Ninguno registrado — no hubo ejecución de UAT. No se puede concluir que no existan defectos.
+## 2. Evidencia local previa (prechecks, no UAT)
 
-## 3. Resultado UAT
+Ejecutado el 2026-12-22 sobre el árbol de código `eb57a07` (detalle en [evidence/sprint-01/RESULTS.md](../evidence/sprint-01/RESULTS.md)):
+
+- `scripts/e2e-s1.sh`: `PASS=61 FAIL=0` — enrolamiento one-time, agente real, reinicio con estado persistido, comando firmado/idempotente y auditoría; el comando `screenshot` termina `FAILED` limpio por entorno headless (sin captura real).
+- `scripts/ui-smoke.cjs`: `PASS=35 FAIL=0` — login/MFA, lista/detalle, filtros, consola de comando, auditoría y cancelación con Chrome headless.
+- `scripts/e2e-s0.sh`: `PASS=12 FAIL=0`; `scripts/smoke.sh`: `PASS=28 FAIL=0`.
+- Unit `go test -count=1 ./...`: `16` paquetes `ok`; integration/contract contra PostgreSQL 16 real: `16` paquetes `ok`.
+
+Estos prechecks no cubren equipos piloto reales Windows/Linux, servicio instalado, captura X11/Wayland/Session 1, reboot real, desconexión de red física ni firma PO/cliente; por tanto **la UAT sigue NO EJECUTADA / SIN FIRMA**.
+
+## 3. Defectos encontrados
+
+Ninguno registrado en UAT — no hubo ejecución de UAT. Los pendientes técnicos conocidos están en [QA S1](../qa/sprint-01/README.md) §5 (`S1-DEBT-01..06`). No se puede concluir que no existan defectos.
+
+## 4. Resultado UAT
 
 **`NO EJECUTADA / NO APROBADA`** — bloquea el Sprint Gate.
 
-## 4. Firmas
+## 5. Firmas
 
 | Rol | Nombre | Decisión | Fecha | Evidencia |
 |---|---|---|---|---|

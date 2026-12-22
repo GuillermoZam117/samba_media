@@ -1,6 +1,6 @@
 # Backlog priorizado y refinado — Samba Media
 
-- **Última actualización:** 2026-12-22 (cierre S0, inicio S1)
+- **Última actualización:** 2026-12-22 (cierre S0, avance local S1 sin aprobar gate)
 - **Fuente de verdad:** `docs/delivery/backlog/sprint-*.yaml` + este documento + historias en `docs/delivery/user-stories/`.
 - **Estado del backlog:** completo (9 sprints, 36 historias, 10 épicas) — **S0 cerrado con gate APROBADO; S1 en curso**.
 - **Priorización:** todo el alcance MVP está priorizado `P0`; el orden de ejecución lo fijan los sprints y las dependencias. Cualquier trabajo nuevo entra por refinamiento con PO.
@@ -27,7 +27,7 @@
 | Sprint | Nombre | Calendario | Capacidad | Comprometido | Buffer | Historias | Estado | Gate |
 |---|---|---|---|---|---|---|---|---|
 | [S0](sprints/sprint-00.md) | Fundación, contratos y CI | Semana 1 (5 días hábiles) | 24 SP | 24 SP | 0 SP | 4 | Cerrado | [APROBADO](sprints/sprint-00-gate.md) |
-| [S1](sprints/sprint-01.md) | Enrolamiento, agente mínimo y comandos firmados | Semanas 2–3 (10 días hábiles) | 32 SP | 32 SP | 0 SP | 5 | En curso | [En curso](sprints/sprint-01-gate.md) |
+| [S1](sprints/sprint-01.md) | Enrolamiento, agente mínimo y comandos firmados | Semanas 2–3 (10 días hábiles) | 32 SP | 32 SP | 0 SP | 5 | En curso | [En curso — no aprobado](sprints/sprint-01-gate.md) |
 | [S2](sprints/sprint-02.md) | Consolas multi-tenant, auditoría y bootstrap remoto | Semanas 4–5 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-02-gate.md) |
 | [S3](sprints/sprint-03.md) | Contenido, perfiles y publicación con version gating | Semanas 6–7 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-03-gate.md) |
 | [S4](sprints/sprint-04.md) | Player web kiosco, offline y operación de reproducción | Semanas 8–9 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-04-gate.md) |
@@ -46,11 +46,11 @@
 | [US-002](user-stories/US-002.md) | [S0](sprints/sprint-00.md) | E1 | Esquema PostgreSQL base, RLS multi-tenant y migraciones | P0 | 8 | US-001 | FR-01, FR-02, NFR-01, NFR-04 | Done |
 | [US-003](user-stories/US-003.md) | [S0](sprints/sprint-00.md) | E1 | Autenticación, sesiones y RBAC con memberships | P0 | 5 | US-002 | FR-01, NFR-01 | Done |
 | [US-004](user-stories/US-004.md) | [S0](sprints/sprint-00.md) | E1 | Contratos OpenAPI v1, validación y contract tests | P0 | 6 | US-001 | NFR-01, NFR-05 | Done |
-| [US-005](user-stories/US-005.md) | [S1](sprints/sprint-01.md) | E2 | Enrolamiento one-time y tokens de dispositivo | P0 | 5 | US-002, US-003, US-004 | FR-01, FR-09, NFR-01 | Backlog |
-| [US-006](user-stories/US-006.md) | [S1](sprints/sprint-01.md) | E3 | Agente Go base multiplataforma con heartbeat y journal | P0 | 8 | US-004, US-005 | FR-07, FR-09, NFR-02, NFR-03, NFR-06 | Backlog |
-| [US-007](user-stories/US-007.md) | [S1](sprints/sprint-01.md) | E4 | Comandos firmados, outbox idempotente y auditoría | P0 | 8 | US-002, US-004, US-006 | FR-08, FR-13, NFR-01 | Backlog |
-| [US-008](user-stories/US-008.md) | [S1](sprints/sprint-01.md) | E3 | Ejecución screenshot y reboot en Windows/Linux | P0 | 6 | US-006, US-007 | FR-08, FR-09, NFR-06, NFR-08 | Backlog |
-| [US-009](user-stories/US-009.md) | [S1](sprints/sprint-01.md) | E5 | Panel de dispositivos, estados y piloto 1–2 equipos | P0 | 5 | US-003, US-005, US-006, US-008 | FR-02, FR-07, FR-09, NFR-03, NFR-08 | Backlog |
+| [US-005](user-stories/US-005.md) | [S1](sprints/sprint-01.md) | E2 | Enrolamiento one-time y tokens de dispositivo | P0 | 5 | US-002, US-003, US-004 | FR-01, FR-09, NFR-01 | En progreso |
+| [US-006](user-stories/US-006.md) | [S1](sprints/sprint-01.md) | E3 | Agente Go base multiplataforma con heartbeat y journal | P0 | 8 | US-004, US-005 | FR-07, FR-09, NFR-02, NFR-03, NFR-06 | En progreso |
+| [US-007](user-stories/US-007.md) | [S1](sprints/sprint-01.md) | E4 | Comandos firmados, outbox idempotente y auditoría | P0 | 8 | US-002, US-004, US-006 | FR-08, FR-13, NFR-01 | En progreso |
+| [US-008](user-stories/US-008.md) | [S1](sprints/sprint-01.md) | E3 | Ejecución screenshot y reboot en Windows/Linux | P0 | 6 | US-006, US-007 | FR-08, FR-09, NFR-06, NFR-08 | En progreso |
+| [US-009](user-stories/US-009.md) | [S1](sprints/sprint-01.md) | E5 | Panel de dispositivos, estados y piloto 1–2 equipos | P0 | 5 | US-003, US-005, US-006, US-008 | FR-02, FR-07, FR-09, NFR-03, NFR-08 | En progreso |
 | [US-010](user-stories/US-010.md) | [S2](sprints/sprint-02.md) | E5 | Consola central de plataforma y cambio de contexto auditado | P0 | 6 | US-003, US-009 | FR-01, FR-02, NFR-04, NFR-08 | Backlog |
 | [US-011](user-stories/US-011.md) | [S2](sprints/sprint-02.md) | E5 | Consola por cliente con gestión de usuarios y control directo | P0 | 8 | US-002, US-003, US-010 | FR-01, FR-02, NFR-01, NFR-08 | Backlog |
 | [US-012](user-stories/US-012.md) | [S2](sprints/sprint-02.md) | E4 | Grupos, tags, acciones masivas, auditoría y reportes base | P0 | 8 | US-007, US-010, US-011 | FR-08, FR-12, FR-13, NFR-03, NFR-04 | Backlog |
@@ -129,10 +129,12 @@
 
 ## 6. Estado de ejecución y auditoría
 
-- **Historias `Done`:** 0.
-- **Historias `Verified`/`UAT`:** 0.
-- **Gates aprobados:** 0 de 9.
-- **Gates rechazados:** 9 de 9 (ver [AUDIT_REPORT.md](AUDIT_REPORT.md)).
-- **Pruebas ejecutadas:** 0 (sin código de aplicación, sin CI, sin staging).
-- **UAT ejecutadas/firmadas:** 0.
+- **S0 (cerrado):** gate **APROBADO** el 2026-12-22 (aprobación explícita del sponsor/owner, equipo unipersonal; ver [sprint-00-gate.md](sprints/sprint-00-gate.md)); US-001..US-004 `Done`.
+- **S1 (en curso):** 5 historias `En progreso` (US-005..US-009), 0 `Done`; gate **EN CURSO — NO APROBADO** (ver [sprint-01-gate.md](sprints/sprint-01-gate.md)).
+- **S2–S8:** planificados, **no iniciados**; bloqueados hasta aprobar el gate S1. Sus gates conservan la auditoría histórica 2026-12-20 (RECHAZADO por ausencia de implementación).
+- **Gates aprobados:** 1 de 9 (S0). **S1:** en curso/no aprobado; **S2–S8:** no iniciados/rechazados en auditoría histórica.
+- **Pruebas S1 ejecutadas (local, 2026-12-22):** `gofmt`/`go vet` OK; OpenAPI 32 paths/57 schemas sin cambios incompatibles; unit `16` paquetes `ok`; integration/contract contra PostgreSQL real `16` paquetes `ok`; smoke `28/28`; E2E S0 `12/12`; E2E S1 `61/61`; UI smoke `35/35`; builds Linux/Windows del agente OK. Evidencia en [evidence/sprint-01/RESULTS.md](evidence/sprint-01/RESULTS.md); detalle y pendientes en [qa/sprint-01/README.md](qa/sprint-01/README.md).
+- **UAT:** S0 8/8 aprobada y firmada por el sponsor ([uat/sprint-00.md](uat/sprint-00.md)); S1 0/10 ejecutados en piloto, **NO EJECUTADA / SIN FIRMA** ([uat/sprint-01.md](uat/sprint-01.md)).
+- **Pendientes bloqueantes S1:** P1 técnicos `S1-DEBT-01..04` (Windows Session 1, servicio instalado/SQLite diferida, captura/reboot reales VM y subida de imagen, UAT piloto firmada), code review/aprobaciones y staging.
 - **Waivers:** ninguno; no proceden para ítems críticos.
+- **Nota histórica:** [AUDIT_REPORT.md](AUDIT_REPORT.md) refleja la auditoría del 2026-12-20; el estado vigente está en cada checklist de gate y en este resumen.
