@@ -12,8 +12,8 @@ func TestEmbeddedMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(all) != 2 {
-		t.Fatalf("List returned %d migrations, want 2", len(all))
+	if len(all) != 3 {
+		t.Fatalf("List returned %d migrations, want 3", len(all))
 	}
 	for i, m := range all {
 		wantVersion := i + 1
@@ -27,15 +27,15 @@ func TestEmbeddedMigrations(t *testing.T) {
 			t.Errorf("migration %d checksum length = %d, want 64", m.Version, len(m.Checksum))
 		}
 	}
-	if all[0].Version != 1 || all[1].Version != 2 {
-		t.Fatalf("versions = %d, %d; want 1, 2", all[0].Version, all[1].Version)
+	if all[0].Version != 1 || all[1].Version != 2 || all[2].Version != 3 {
+		t.Fatalf("versions = %d, %d, %d; want 1, 2, 3", all[0].Version, all[1].Version, all[2].Version)
 	}
 	latest, err := LatestVersion()
 	if err != nil {
 		t.Fatalf("LatestVersion: %v", err)
 	}
-	if latest != 2 {
-		t.Fatalf("LatestVersion = %d, want 2", latest)
+	if latest != 3 {
+		t.Fatalf("LatestVersion = %d, want 3", latest)
 	}
 }
 

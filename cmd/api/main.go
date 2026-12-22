@@ -57,6 +57,8 @@ func run() error {
 		return err
 	}
 
+	go runDeviceSweeper(ctx, st, cfg, logger)
+
 	srv := httpapi.New(httpapi.Options{
 		Config:  cfg,
 		Store:   st,
