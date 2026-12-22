@@ -561,6 +561,10 @@ func (s *Server) handleCreateEnrollment(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	if !s.enrollmentLimiter.Allow(id.UserID.String()) {
+		writeError(w, r, http.StatusTooManyRequests, "too_many_requests", "too many enrollment codes requested; retry later", nil)
+		return
+	}
 	var req createEnrollmentRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_json", "invalid request body", nil)

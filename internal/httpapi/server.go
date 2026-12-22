@@ -27,7 +27,11 @@ type Server struct {
 	version      string
 	loginLimiter *rateLimiter
 	authLimiter  *rateLimiter
-	now          func() time.Time
+	// Public and authenticated enrollment endpoints are fixed-window limited
+	// in-memory per API instance to curb code brute force and issuance abuse.
+	enrollmentLimiter   *rateLimiter
+	deviceEnrollLimiter *rateLimiter
+	now                 func() time.Time
 }
 
 // Options are dependencies for New.
@@ -50,14 +54,16 @@ func New(opts Options) *Server {
 		version = "dev"
 	}
 	return &Server{
-		cfg:          opts.Config,
-		store:        opts.Store,
-		tokens:       opts.Tokens,
-		logger:       logger,
-		version:      version,
-		loginLimiter: newRateLimiter(opts.Config.LoginRateLimit, opts.Config.LoginRateWindow),
-		authLimiter:  newRateLimiter(opts.Config.LoginRateLimit*3, opts.Config.LoginRateWindow),
-		now:          time.Now,
+		cfg:                 opts.Config,
+		store:               opts.Store,
+		tokens:              opts.Tokens,
+		logger:              logger,
+		version:             version,
+		loginLimiter:        newRateLimiter(opts.Config.LoginRateLimit, opts.Config.LoginRateWindow),
+		authLimiter:         newRateLimiter(opts.Config.LoginRateLimit*3, opts.Config.LoginRateWindow),
+		enrollmentLimiter:   newRateLimiter(60, time.Minute),
+		deviceEnrollLimiter: newRateLimiter(120, time.Minute),
+		now:                 time.Now,
 	}
 }
 

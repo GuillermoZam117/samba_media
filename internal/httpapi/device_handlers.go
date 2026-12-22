@@ -46,6 +46,10 @@ type heartbeatResponse struct {
 }
 
 func (s *Server) handleDeviceEnroll(w http.ResponseWriter, r *http.Request) {
+	if !s.deviceEnrollLimiter.Allow(clientIP(r)) {
+		writeError(w, r, http.StatusTooManyRequests, "too_many_requests", "too many enrollment attempts; retry later", nil)
+		return
+	}
 	var req enrollRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_json", "invalid request body", nil)
