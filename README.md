@@ -12,18 +12,27 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
 
 ## Estado actual
 
-- **Sprint S0 (Fundación, contratos y CI):** implementación técnica completada y evidencia
-  de pruebas registrada; historias en estado máximo `UAT`, **ninguna `Done`**, gate
-  **RECHAZADO** pendiente de code review, DoR/DoD firmadas, UAT y aprobaciones humanas.
-  Ver [`docs/delivery/sprints/sprint-00-gate.md`](docs/delivery/sprints/sprint-00-gate.md)
-  y [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md).
-- **Sprints S1–S8:** planificados en el backlog, **no iniciados** y bloqueados por el gate
-  de S0.
-- **Implementado en este repo (S0):** API Go (`cmd/api`), migraciones PostgreSQL con RLS
-  (`db/migrations`), auth/RBAC con memberships, contratos OpenAPI 3.1 + cliente tipado,
-  seed determinista de desarrollo, Compose local, scripts y CI.
-- **Pendiente (sprints posteriores):** agente OS (`agent/`), consola admin (`admin/`) y
-  player web (`player/`) — solo placeholders en este momento.
+- **Sprint S0 (Fundación, contratos y CI):** **CERRADO — gate APROBADO** (2026-12-22,
+  aprobación explícita del sponsor/owner; equipo unipersonal). Evidencia:
+  [`docs/delivery/evidence/sprint-00/RESULTS.md`](docs/delivery/evidence/sprint-00/RESULTS.md)
+  y [`docs/delivery/sprints/sprint-00-gate.md`](docs/delivery/sprints/sprint-00-gate.md).
+- **Sprint S1 (Enrolamiento, agente mínimo y comandos firmados):** **EN CURSO**; gate S1
+  aún no evaluado/aprobado y ninguna historia de S1 está `Done`.
+  - US-005: enrolamiento one-time, hash de códigos/tokens, rate limit, canje atómico y
+    auditoría implementados y probados.
+  - US-006: agente mínimo Go (`agent/cmd/samba-agent`) con enrolamiento, identidad
+    persistente (`0600`), journal append-only, heartbeat con jitter/backoff y build
+    cruzado Linux/Windows; pendiente servicio instalado/SQLite local.
+  - US-006/US-009: sweeper de liveness `online/stale/offline` con umbrales/histéresis y
+    migración `0003`; pendiente UI de panel y comandos firmados.
+  - Pendientes principales de S1: US-007 (comandos firmados/outbox),
+    US-008 (`screenshot`/`reboot`), US-009 (UI/panel) y UAT/piloto.
+- **Sprints S2–S8:** planificados en el backlog, **no iniciados**; bloqueados hasta
+  aprobar el gate de S1.
+- **Pendiente:** comandos/OS agent completo (`agent/`), consola admin (`admin/`) y player
+  web (`player/`) — `admin/` y `player/` siguen como placeholders.
+- **Nota:** [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md) es la
+  auditoría histórica del 2026-12-20; el estado vigente está en los gates de cada sprint.
 
 ## Estructura del repositorio
 
@@ -35,11 +44,12 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
 │   ├── migrate/               # Runner de migraciones embebidas + EnsureAppLogin
 │   ├── seed/                  # Seed determinista de desarrollo/UAT
 │   └── openapi-check/         # Validación de OpenAPI, ejemplos y baseline
-├── db/migrations/             # Migraciones SQL embebidas (0001, 0002) y runner Go
+├── db/migrations/             # Migraciones SQL embebidas (0001–0003) y runner Go
 ├── internal/
 │   ├── auth/                  # JWT, TOTP MFA, hashing de contraseñas/secretos
 │   ├── config/                # Configuración por entorno
 │   ├── httpapi/               # Router, middlewares, handlers y contract tests
+│   ├── liveness/              # Clasificación online/stale/offline con histéresis
 │   ├── seed/                  # Fixtures deterministas (2 tenants)
 │   ├── store/                 # Persistencia pgx con transacciones tenant-scoped
 │   ├── tenant/                # Contexto de tenant/rol/ámbito y permisos
@@ -49,7 +59,8 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
 ├── deploy/compose/            # Compose de desarrollo (PostgreSQL 16 + API opcional)
 ├── docs/                      # Arquitectura, ADRs, delivery/backlog, QA, UAT, gates
 ├── scripts/                   # bootstrap, dev-api, generate, smoke, validate
-├── agent/ admin/ player/      # Placeholders (se implementan en sprints posteriores)
+├── agent/                     # Agente Go mínimo (US-006): enrolamiento y heartbeat
+├── admin/ player/             # Placeholders (sprints posteriores)
 ├── references/                # Clones upstream solo lectura (ignorado por Git)
 ├── Dockerfile                 # Imagen multi-stage de la API
 ├── .github/workflows/ci.yml   # CI: lint, vet, OpenAPI, unit, integration + smoke
@@ -91,7 +102,7 @@ curl -s http://127.0.0.1:18081/readyz
 | `make api` | Ejecuta la API en `127.0.0.1:18081` con `DATABASE_URL` del rol `samba_app`. |
 | `make migrate` / `make migrate-status` | Aplica migraciones / consulta versión actual y última. |
 | `make seed` | Aplica seed determinista (rechaza `APP_ENV=production`). |
-| `make build` | Compila `bin/api`, `bin/migrate`, `bin/seed`, `bin/openapi-check`. |
+| `make build` | Compila `bin/api`, `bin/migrate`, `bin/seed`, `bin/openapi-check`, `bin/samba-agent`. |
 | `make test` | Tests unitarios (sin base de datos). |
 | `make test-integration` | Tests integration + contract contra PostgreSQL real (`-p 1`). |
 | `make test-cover` | Todos los tests con perfil de cobertura. |
@@ -116,7 +127,11 @@ curl -s http://127.0.0.1:18081/readyz
   - Dispositivos: `POST /v1/enrollments`, `POST /v1/device/enroll`,
     `POST /v1/device/heartbeat`.
 - Errores estructurados (`ErrorResponse` con `error.code`/`error.message`/`requestId`),
-  request ID, security headers, rate limit en login, logs `slog` y shutdown graceful.
+  request ID, security headers, rate limit en login/enrolamiento, logs `slog` y shutdown
+  graceful.
+- Sweeper de liveness de dispositivos configurable con `DEVICE_STALE_AFTER` (default 2m),
+  `DEVICE_OFFLINE_AFTER` (default 10m), `DEVICE_HYSTERESIS` (default 5s) y
+  `DEVICE_SWEEP_INTERVAL` (default 30s); transiciones auditables en `status`/`last_offline_at`.
 - Aislamiento multi-tenant: RLS `FORCE` en tablas con `client_id`, rol de aplicación
   `samba_app` (`NOSUPERUSER`, `NOBYPASSRLS`), funciones `SECURITY DEFINER` de auth
   propiedad de `samba_auth` (`NOLOGIN`, `BYPASSRLS`), y auditoría de accesos denegados.
@@ -144,8 +159,8 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
 
 | Set | Comando | Qué cubre |
 |---|---|---|
-| Unit | `go test -count=1 ./...` | Middlewares, validaciones, auth/TOTP/JWT, helpers de store, seed, migraciones embebidas, OpenAPI. |
-| Integration | `go test -tags=integration -p 1 -count=1 ./...` | PostgreSQL real: migraciones/roles/RLS, dos tenants, auth/MFA/refresh, enrolamiento/heartbeat, auditoría append-only. |
+| Unit | `go test -count=1 ./...` | Middlewares, validaciones, auth/TOTP/JWT, helpers de store, seed, migraciones embebidas, OpenAPI, agente (config/backoff/estado/cliente) y liveness. |
+| Integration | `go test -tags=integration -p 1 -count=1 ./...` | PostgreSQL real: migraciones/roles/RLS, dos tenants, auth/MFA/refresh, enrolamiento/heartbeat, sweeper stale/offline, auditoría append-only. |
 | Contract | incluido en integration | Cada request/response HTTP real se valida contra `openapi/v1.yaml` con `kin-openapi`. |
 | Smoke | `./scripts/smoke.sh` | API arrancada contra PostgreSQL dev: health/ready, login/RBAC, aislamiento 403/404, logout, MFA challenge, OpenAPI check. |
 | E2E S0 | `./scripts/e2e-s0.sh` | Pipeline local, aislamiento cross-tenant, login/contexto/logout y rechazo de spec incompatible. |
@@ -172,6 +187,7 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
   [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md).
 - Backlog por sprint: [`docs/delivery/backlog.md`](docs/delivery/backlog.md).
 - Evidencia S0: [`docs/delivery/evidence/sprint-00/`](docs/delivery/evidence/sprint-00/README.md).
+- Evidencia S1 (en curso): [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md).
 
 ## Seguridad y contribución
 

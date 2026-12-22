@@ -39,17 +39,21 @@ type testEnv struct {
 
 func defaultTestConfig(dbDSN string) *config.Config {
 	return &config.Config{
-		Env:             "test",
-		HTTPAddr:        ":0",
-		DatabaseURL:     dbDSN,
-		JWTSigningKey:   "test-jwt-signing-key-0123456789abcdef0123456789",
-		AccessTokenTTL:  15 * time.Minute,
-		MFATokenTTL:     5 * time.Minute,
-		RefreshTokenTTL: 24 * time.Hour,
-		LoginRateLimit:  1000,
-		LoginRateWindow: time.Minute,
-		ShutdownTimeout: 5 * time.Second,
-		RequireAdminMFA: true,
+		Env:                 "test",
+		HTTPAddr:            ":0",
+		DatabaseURL:         dbDSN,
+		JWTSigningKey:       "test-jwt-signing-key-0123456789abcdef0123456789",
+		AccessTokenTTL:      15 * time.Minute,
+		MFATokenTTL:         5 * time.Minute,
+		RefreshTokenTTL:     24 * time.Hour,
+		LoginRateLimit:      1000,
+		LoginRateWindow:     time.Minute,
+		ShutdownTimeout:     5 * time.Second,
+		RequireAdminMFA:     true,
+		DeviceStaleAfter:    2 * time.Minute,
+		DeviceOfflineAfter:  10 * time.Minute,
+		DeviceHysteresis:    5 * time.Second,
+		DeviceSweepInterval: 30 * time.Second,
 	}
 }
 

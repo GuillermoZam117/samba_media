@@ -39,6 +39,7 @@ build: ## Compila binarios en bin/
 	go build -trimpath -o bin/migrate ./cmd/migrate
 	go build -trimpath -o bin/seed ./cmd/seed
 	go build -trimpath -o bin/openapi-check ./cmd/openapi-check
+	go build -trimpath -o bin/samba-agent ./agent/cmd/samba-agent
 
 test: ## Ejecuta tests unitarios (sin base de datos)
 	go test -count=1 ./...
