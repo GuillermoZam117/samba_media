@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/sambamedia/samba-media/admin"
 	"github.com/sambamedia/samba-media/internal/auth"
 	"github.com/sambamedia/samba-media/internal/commands"
 	"github.com/sambamedia/samba-media/internal/config"
@@ -92,6 +93,11 @@ func (s *Server) Handler() http.Handler {
 
 	r.Get("/healthz", s.handleHealth)
 	r.Get("/readyz", s.handleReady)
+
+	r.Get("/admin", func(w http.ResponseWriter, req *http.Request) {
+		http.Redirect(w, req, "/admin/", http.StatusMovedPermanently)
+	})
+	r.Handle("/admin/*", http.StripPrefix("/admin", admin.Handler()))
 
 	r.Route("/v1", func(v1 chi.Router) {
 		v1.Post("/auth/login", s.handleLogin)

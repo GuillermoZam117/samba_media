@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Samba Media · Consola de dispositivos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/admin/styles.css">
+  <script src="/admin/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">Samba Media</span>
+      <span class="brand-sub">Consola de dispositivos</span>
+    </div>
+    <div id="session-info" class="session" hidden>
+      <span id="session-user" class="session-user"></span>
+      <span id="session-role" class="badge badge-role"></span>
+      <button id="logout-btn" class="btn btn-secondary btn-small" type="button">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main id="main" class="container" tabindex="-1">
+    <div id="flash" class="flash" role="status" aria-live="polite" hidden></div>
+
+    <section id="login-view" class="auth-card card" aria-labelledby="login-title">
+      <h1 id="login-title">Acceso de operador</h1>
+      <p class="muted">Consulta dispositivos y envía comandos firmados al piloto.</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Correo electrónico</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="login-submit" class="btn btn-primary" type="submit">Entrar</button>
+      </form>
+
+      <form id="mfa-form" hidden novalidate>
+        <h2>Verificación en dos pasos</h2>
+        <p class="muted">Introduce el código de 6 dígitos de tu aplicación autenticadora.</p>
+        <div class="field">
+          <label for="mfa-code">Código de verificación</label>
+          <input id="mfa-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+        </div>
+        <p id="mfa-error" class="error" role="alert" hidden></p>
+        <div class="button-row">
+          <button id="mfa-submit" class="btn btn-primary" type="submit">Verificar</button>
+          <button id="mfa-cancel" class="btn btn-secondary" type="button">Volver</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="list-view" hidden aria-labelledby="list-title">
+      <div class="view-header">
+        <div>
+          <h1 id="list-title" tabindex="-1">Dispositivos</h1>
+          <p id="list-summary" class="muted" aria-live="polite"></p>
+        </div>
+        <div class="actions">
+          <span id="list-updated" class="updated" aria-live="polite"></span>
+          <button id="refresh-devices" class="btn btn-secondary" type="button">Actualizar</button>
+        </div>
+      </div>
+
+      <form id="filters" class="filters card" aria-label="Filtros de dispositivos" novalidate>
+        <div class="field">
+          <label for="filter-search">Buscar en esta página</label>
+          <input id="filter-search" type="search" placeholder="Nombre, ID, SO, versión…" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="filter-status">Estado</label>
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="online">En línea</option>
+            <option value="stale">Sin señal</option>
+            <option value="offline">Desconectado</option>
+            <option value="unassigned">Sin asignar</option>
+            <option value="retired">Retirado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-project">Proyecto</label>
+          <select id="filter-project">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-site">Sitio</label>
+          <select id="filter-site">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="field field-narrow">
+          <label for="filter-limit">Por página</label>
+          <select id="filter-limit">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button id="filter-apply" class="btn btn-primary" type="submit">Aplicar filtros</button>
+          <button id="filter-clear" class="btn btn-secondary" type="button">Limpiar</button>
+        </div>
+      </form>
+
+      <p id="list-error" class="error card error-card" role="alert" hidden></p>
+      <div id="device-empty" class="empty card" hidden></div>
+      <div id="device-table-wrap" class="table-wrap card">
+        <table id="device-table" aria-describedby="list-summary">
+          <caption class="visually-hidden">Lista de dispositivos del cliente activo</caption>
+          <thead>
+            <tr>
+              <th scope="col">Estado</th>
+              <th scope="col">Dispositivo</th>
+              <th scope="col">SO / Arquitectura</th>
+              <th scope="col">Versión agente</th>
+              <th scope="col">Proyecto / Sitio</th>
+              <th scope="col">Último heartbeat</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody id="device-rows"></tbody>
+        </table>
+      </div>
+
+      <nav class="pagination" aria-label="Paginación de dispositivos">
+        <button id="page-prev" class="btn btn-secondary btn-small" type="button">Anterior</button>
+        <span id="page-info" class="pagination-info" aria-live="polite"></span>
+        <button id="page-next" class="btn btn-secondary btn-small" type="button">Siguiente</button>
+      </nav>
+    </section>
+
+    <section id="detail-view" hidden aria-labelledby="detail-title">
+      <div class="view-header">
+        <div>
+          <a id="back-to-list" class="back-link" href="#/">← Volver a dispositivos</a>
+          <h1 id="detail-title" tabindex="-1">Detalle de dispositivo</h1>
+          <p id="detail-subtitle" class="muted"></p>
+        </div>
+        <div class="actions">
+          <span id="detail-updated" class="updated" aria-live="polite"></span>
+          <button id="refresh-detail" class="btn btn-secondary" type="button">Actualizar</button>
+        </div>
+      </div>
+
+      <p id="detail-error" class="error card error-card" role="alert" hidden></p>
+
+      <div class="grid">
+        <article class="card" aria-labelledby="device-info-heading">
+          <h2 id="device-info-heading">Información</h2>
+          <dl id="device-meta" class="meta"></dl>
+        </article>
+        <article class="card" aria-labelledby="device-cap-heading">
+          <h2 id="device-cap-heading">Capabilities</h2>
+          <ul id="device-capabilities" class="cap-list"></ul>
+        </article>
+      </div>
+
+      <article id="command-card" class="card" aria-labelledby="command-heading" hidden>
+        <h2 id="command-heading">Enviar comando firmado</h2>
+        <form id="command-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="command-type">Tipo de comando</label>
+              <select id="command-type">
+                <option value="screenshot">Captura de pantalla</option>
+                <option value="reboot">Reinicio</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="command-ttl">TTL en segundos (1–3600)</label>
+              <input id="command-ttl" type="number" min="1" max="3600" step="1" value="300" required>
+            </div>
+          </div>
+
+          <fieldset id="screenshot-fields" class="fieldset">
+            <legend>Opciones de captura</legend>
+            <p class="muted">Se solicita una imagen PNG de la sesión gráfica del equipo. Si no hay display, el agente reporta el fallo.</p>
+          </fieldset>
+
+          <fieldset id="reboot-fields" class="fieldset" hidden>
+            <legend>Opciones de reinicio</legend>
+            <div class="form-grid">
+              <div class="field">
+                <label for="reboot-delay">Retraso en segundos (0–3600)</label>
+                <input id="reboot-delay" type="number" min="0" max="3600" step="1" value="0">
+              </div>
+              <div class="field">
+                <label for="reboot-reason">Motivo (máximo 200 caracteres)</label>
+                <input id="reboot-reason" type="text" maxlength="200" placeholder="Mantenimiento remoto">
+              </div>
+            </div>
+          </fieldset>
+
+          <p class="muted">Clave de idempotencia: <code id="command-idem"></code></p>
+          <p id="command-support-hint" class="hint" hidden></p>
+          <p id="command-form-error" class="error" role="alert" hidden></p>
+
+          <button id="command-submit" class="btn btn-primary" type="submit">Enviar comando</button>
+        </form>
+      </article>
+
+      <article id="commands-card" class="card" aria-labelledby="commands-heading">
+        <div class="section-head">
+          <h2 id="commands-heading">Comandos recientes</h2>
+          <button id="refresh-commands" class="btn btn-secondary btn-small" type="button">Actualizar comandos</button>
+        </div>
+        <p id="command-readonly" class="muted" hidden>Solo lectura: tu rol no permite enviar comandos.</p>
+        <p id="no-commands" class="empty" hidden>No hay comandos para este dispositivo.</p>
+        <p id="commands-error" class="error" role="alert" hidden></p>
+        <ol id="command-list" class="command-list"></ol>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
