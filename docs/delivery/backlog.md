@@ -1,8 +1,8 @@
 # Backlog priorizado y refinado — Samba Media
 
-- **Fecha de auditoría:** 2026-12-20
+- **Última actualización:** 2026-12-22 (cierre S0, inicio S1)
 - **Fuente de verdad:** `docs/delivery/backlog/sprint-*.yaml` + este documento + historias en `docs/delivery/user-stories/`.
-- **Estado del backlog:** completo (9 sprints, 36 historias, 10 épicas) — **ningún sprint iniciado y ningún gate aprobado**.
+- **Estado del backlog:** completo (9 sprints, 36 historias, 10 épicas) — **S0 cerrado con gate APROBADO; S1 en curso**.
 - **Priorización:** todo el alcance MVP está priorizado `P0`; el orden de ejecución lo fijan los sprints y las dependencias. Cualquier trabajo nuevo entra por refinamiento con PO.
 - **Regla de secuencia:** un sprint no inicia hasta que el gate del anterior esté APROBADO por PO, Tech Lead y QA (`AGENTS.md`).
 - **Auditoría por sprint:** [AUDIT_REPORT.md](AUDIT_REPORT.md).
@@ -26,8 +26,8 @@
 
 | Sprint | Nombre | Calendario | Capacidad | Comprometido | Buffer | Historias | Estado | Gate |
 |---|---|---|---|---|---|---|---|---|
-| [S0](sprints/sprint-00.md) | Fundación, contratos y CI | Semana 1 (5 días hábiles) | 24 SP | 24 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-00-gate.md) |
-| [S1](sprints/sprint-01.md) | Enrolamiento, agente mínimo y comandos firmados | Semanas 2–3 (10 días hábiles) | 32 SP | 32 SP | 0 SP | 5 | No iniciado | [RECHAZADO](sprints/sprint-01-gate.md) |
+| [S0](sprints/sprint-00.md) | Fundación, contratos y CI | Semana 1 (5 días hábiles) | 24 SP | 24 SP | 0 SP | 4 | Cerrado | [APROBADO](sprints/sprint-00-gate.md) |
+| [S1](sprints/sprint-01.md) | Enrolamiento, agente mínimo y comandos firmados | Semanas 2–3 (10 días hábiles) | 32 SP | 32 SP | 0 SP | 5 | En curso | [En curso](sprints/sprint-01-gate.md) |
 | [S2](sprints/sprint-02.md) | Consolas multi-tenant, auditoría y bootstrap remoto | Semanas 4–5 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-02-gate.md) |
 | [S3](sprints/sprint-03.md) | Contenido, perfiles y publicación con version gating | Semanas 6–7 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-03-gate.md) |
 | [S4](sprints/sprint-04.md) | Player web kiosco, offline y operación de reproducción | Semanas 8–9 (10 días hábiles) | 28 SP | 28 SP | 0 SP | 4 | No iniciado | [RECHAZADO](sprints/sprint-04-gate.md) |
@@ -42,10 +42,10 @@
 
 | Historia | Sprint | Épica | Título | Prioridad | SP | Dependencias | Requisitos | Estado |
 |---|---|---|---|---|---|---|---|---|
-| [US-001](user-stories/US-001.md) | [S0](sprints/sprint-00.md) | E1 | Monorepo, CI y harness de pruebas | P0 | 5 | Ninguna | NFR-03, NFR-05 | Backlog |
-| [US-002](user-stories/US-002.md) | [S0](sprints/sprint-00.md) | E1 | Esquema PostgreSQL base, RLS multi-tenant y migraciones | P0 | 8 | US-001 | FR-01, FR-02, NFR-01, NFR-04 | Backlog |
-| [US-003](user-stories/US-003.md) | [S0](sprints/sprint-00.md) | E1 | Autenticación, sesiones y RBAC con memberships | P0 | 5 | US-002 | FR-01, NFR-01 | Backlog |
-| [US-004](user-stories/US-004.md) | [S0](sprints/sprint-00.md) | E1 | Contratos OpenAPI v1, validación y contract tests | P0 | 6 | US-001 | NFR-01, NFR-05 | Backlog |
+| [US-001](user-stories/US-001.md) | [S0](sprints/sprint-00.md) | E1 | Monorepo, CI y harness de pruebas | P0 | 5 | Ninguna | NFR-03, NFR-05 | Done |
+| [US-002](user-stories/US-002.md) | [S0](sprints/sprint-00.md) | E1 | Esquema PostgreSQL base, RLS multi-tenant y migraciones | P0 | 8 | US-001 | FR-01, FR-02, NFR-01, NFR-04 | Done |
+| [US-003](user-stories/US-003.md) | [S0](sprints/sprint-00.md) | E1 | Autenticación, sesiones y RBAC con memberships | P0 | 5 | US-002 | FR-01, NFR-01 | Done |
+| [US-004](user-stories/US-004.md) | [S0](sprints/sprint-00.md) | E1 | Contratos OpenAPI v1, validación y contract tests | P0 | 6 | US-001 | NFR-01, NFR-05 | Done |
 | [US-005](user-stories/US-005.md) | [S1](sprints/sprint-01.md) | E2 | Enrolamiento one-time y tokens de dispositivo | P0 | 5 | US-002, US-003, US-004 | FR-01, FR-09, NFR-01 | Backlog |
 | [US-006](user-stories/US-006.md) | [S1](sprints/sprint-01.md) | E3 | Agente Go base multiplataforma con heartbeat y journal | P0 | 8 | US-004, US-005 | FR-07, FR-09, NFR-02, NFR-03, NFR-06 | Backlog |
 | [US-007](user-stories/US-007.md) | [S1](sprints/sprint-01.md) | E4 | Comandos firmados, outbox idempotente y auditoría | P0 | 8 | US-002, US-004, US-006 | FR-08, FR-13, NFR-01 | Backlog |
