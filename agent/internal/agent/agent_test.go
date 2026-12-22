@@ -247,3 +247,26 @@ func TestClientAPIErrorDoesNotLeakToken(t *testing.T) {
 		t.Fatal("error leaked device token")
 	}
 }
+
+func TestCapabilitiesReportOnlyImplementedCommands(t *testing.T) {
+	env := map[string]string{}
+	getenv := func(key string) string { return env[key] }
+	caps := capabilitiesFor("linux", getenv)
+	if caps["reboot"].(map[string]any)["supported"] != true {
+		t.Errorf("linux reboot capability = %v, want true", caps["reboot"])
+	}
+	if caps["screenshot"].(map[string]any)["supported"] != false {
+		t.Errorf("linux screenshot without display = %v, want false", caps["screenshot"])
+	}
+	env["DISPLAY"] = ":0"
+	if capabilitiesFor("linux", getenv)["screenshot"].(map[string]any)["supported"] != true {
+		t.Errorf("linux screenshot with DISPLAY = false, want true")
+	}
+	// Windows screenshot broker is not implemented yet; do not advertise it.
+	if capabilitiesFor("windows", getenv)["screenshot"].(map[string]any)["supported"] != false {
+		t.Errorf("windows screenshot advertised before Session 1 broker exists")
+	}
+	if capabilitiesFor("windows", getenv)["reboot"].(map[string]any)["supported"] != true {
+		t.Errorf("windows reboot capability = false, want true")
+	}
+}

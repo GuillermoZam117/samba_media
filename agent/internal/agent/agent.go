@@ -181,8 +181,15 @@ func (a *Agent) sleep(ctx context.Context, d time.Duration) bool {
 }
 
 func (a *Agent) capabilities() map[string]any {
-	hasDisplay := runtime.GOOS == "windows" || os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
-	reboot := runtime.GOOS == "linux" || runtime.GOOS == "windows"
+	return capabilitiesFor(runtime.GOOS, os.Getenv)
+}
+
+// capabilitiesFor reports only implemented capabilities. Windows screenshot
+// requires the Session 1 broker (pending), so it is not advertised even when a
+// graphical session exists; Linux detects DISPLAY/WAYLAND_DISPLAY.
+func capabilitiesFor(goos string, getenv func(string) string) map[string]any {
+	hasDisplay := goos != "windows" && (getenv("DISPLAY") != "" || getenv("WAYLAND_DISPLAY") != "")
+	reboot := goos == "linux" || goos == "windows"
 	return map[string]any{
 		"heartbeat":  map[string]any{"supported": true},
 		"screenshot": map[string]any{"supported": hasDisplay},
