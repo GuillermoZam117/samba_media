@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"crypto/ed25519"
 	crand "crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -12,19 +13,24 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/sambamedia/samba-media/internal/commands"
 )
 
 // Agent enrolls once, persists its identity and sends periodic heartbeats.
 type Agent struct {
-	cfg       Config
-	client    *Client
-	store     *Store
-	logger    *slog.Logger
-	now       func() time.Time
-	randFloat func() float64
-	bootID    string
-	started   time.Time
-	hostname  string
+	cfg           Config
+	client        *Client
+	store         *Store
+	logger        *slog.Logger
+	executor      CommandExecutor
+	commandKeyID  string
+	commandPubKey ed25519.PublicKey
+	now           func() time.Time
+	randFloat     func() float64
+	bootID        string
+	started       time.Time
+	hostname      string
 }
 
 // New creates an agent from configuration and starts no goroutines until Run.
@@ -43,16 +49,32 @@ func New(cfg Config, logger *slog.Logger) (*Agent, error) {
 	if err != nil || strings.TrimSpace(hostname) == "" {
 		hostname = "unknown"
 	}
+	keyID := strings.TrimSpace(cfg.CommandKeyID)
+	if keyID == "" {
+		keyID = DefaultCommandKeyID
+	}
+	var pub ed25519.PublicKey
+	if rawKey := strings.TrimSpace(cfg.CommandPublicKey); rawKey != "" {
+		pub, err = commands.ParsePublicKey(rawKey)
+		if err != nil {
+			return nil, fmt.Errorf("command public key: %w", err)
+		}
+	} else {
+		pub = commands.DevPublicKey()
+	}
 	return &Agent{
-		cfg:       cfg,
-		client:    NewClient(cfg),
-		store:     store,
-		logger:    logger,
-		now:       time.Now,
-		randFloat: func() float64 { return mrand.Float64() },
-		bootID:    detectBootID(),
-		started:   time.Now(),
-		hostname:  hostname,
+		cfg:           cfg,
+		client:        NewClient(cfg),
+		store:         store,
+		logger:        logger,
+		executor:      NewSystemExecutor(cfg.StateDir),
+		commandKeyID:  keyID,
+		commandPubKey: pub,
+		now:           time.Now,
+		randFloat:     func() float64 { return mrand.Float64() },
+		bootID:        detectBootID(),
+		started:       time.Now(),
+		hostname:      hostname,
 	}, nil
 }
 
@@ -78,6 +100,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		}
 		state = &State{
 			DeviceID:   resp.DeviceID,
+			TenantID:   resp.TenantID,
 			Token:      resp.Token,
 			APIURL:     a.cfg.APIURL,
 			EnrolledAt: a.now().UTC(),
@@ -133,8 +156,13 @@ func (a *Agent) heartbeatOnce(ctx context.Context, state *State) error {
 	if err != nil {
 		return err
 	}
-	_ = a.store.AppendJournal("heartbeat", map[string]any{"desiredRevision": resp.DesiredRevision})
-	a.logger.Debug("heartbeat acknowledged", "desired_revision", resp.DesiredRevision)
+	_ = a.store.AppendJournal("heartbeat", map[string]any{
+		"desiredRevision": resp.DesiredRevision, "pendingCommands": len(resp.PendingCommands),
+	})
+	a.logger.Debug("heartbeat acknowledged", "desired_revision", resp.DesiredRevision, "pending_commands", len(resp.PendingCommands))
+	if len(resp.PendingCommands) > 0 {
+		a.processPendingCommands(ctx, state, resp.PendingCommands)
+	}
 	return nil
 }
 

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/sambamedia/samba-media/internal/commands"
 )
 
 const (
@@ -18,16 +20,19 @@ const (
 	DefaultRequestTimeout = 10 * time.Second
 	DefaultVersion        = "0.1.0"
 	ProtocolVersion       = "1"
+	DefaultCommandKeyID   = "dev-1"
 )
 
 // Config holds runtime settings for the agent.
 type Config struct {
-	APIURL         string
-	StateDir       string
-	EnrollmentCode string
-	Interval       time.Duration
-	RequestTimeout time.Duration
-	Version        string
+	APIURL           string
+	StateDir         string
+	EnrollmentCode   string
+	Interval         time.Duration
+	RequestTimeout   time.Duration
+	Version          string
+	CommandKeyID     string
+	CommandPublicKey string
 }
 
 // DefaultStateDir returns the per-user directory used to persist device identity.
@@ -57,10 +62,12 @@ func LoadConfig(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg := Config{
-		APIURL:         get("SAMBA_API_URL", DefaultAPIURL),
-		StateDir:       get("SAMBA_AGENT_STATE_DIR", stateDir),
-		EnrollmentCode: get("SAMBA_ENROLLMENT_CODE", ""),
-		Version:        get("SAMBA_AGENT_VERSION", DefaultVersion),
+		APIURL:           get("SAMBA_API_URL", DefaultAPIURL),
+		StateDir:         get("SAMBA_AGENT_STATE_DIR", stateDir),
+		EnrollmentCode:   get("SAMBA_ENROLLMENT_CODE", ""),
+		Version:          get("SAMBA_AGENT_VERSION", DefaultVersion),
+		CommandKeyID:     get("SAMBA_COMMAND_KEY_ID", DefaultCommandKeyID),
+		CommandPublicKey: get("SAMBA_COMMAND_PUBLIC_KEY", ""),
 	}
 	if raw := get("SAMBA_AGENT_INTERVAL", DefaultInterval.String()); raw != "" {
 		cfg.Interval, err = time.ParseDuration(raw)
@@ -100,6 +107,11 @@ func (c *Config) Validate() error {
 	}
 	if strings.TrimSpace(c.Version) == "" {
 		return errors.New("config: Version is required")
+	}
+	if raw := strings.TrimSpace(c.CommandPublicKey); raw != "" {
+		if _, err := commands.ParsePublicKey(raw); err != nil {
+			return fmt.Errorf("config: CommandPublicKey: %w", err)
+		}
 	}
 	return nil
 }

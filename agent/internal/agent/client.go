@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 )
 
 // EnrollRequest is the device enrollment payload (POST /v1/device/enroll).
@@ -26,6 +28,7 @@ type EnrollRequest struct {
 // EnrollResponse is returned once on successful enrollment.
 type EnrollResponse struct {
 	DeviceID        string `json:"deviceId"`
+	TenantID        string `json:"tenantId,omitempty"`
 	Token           string `json:"token"`
 	DesiredRevision int64  `json:"desiredRevision"`
 }
@@ -41,10 +44,36 @@ type HeartbeatRequest struct {
 	Capabilities    map[string]any `json:"capabilities,omitempty"`
 }
 
+// PendingCommand is a signed command delivered in the heartbeat response.
+type PendingCommand struct {
+	CommandID string         `json:"commandId"`
+	DeviceID  string         `json:"deviceId"`
+	TenantID  string         `json:"tenantId"`
+	Type      string         `json:"type"`
+	Payload   map[string]any `json:"payload"`
+	ExpiresAt time.Time      `json:"expiresAt"`
+	IssuedAt  time.Time      `json:"issuedAt"`
+	Nonce     string         `json:"nonce"`
+	Signature string         `json:"signature"`
+	KeyID     string         `json:"keyId"`
+}
+
 // HeartbeatResponse is the server acknowledgement.
 type HeartbeatResponse struct {
-	Acknowledged    bool  `json:"acknowledged"`
-	DesiredRevision int64 `json:"desiredRevision"`
+	Acknowledged    bool             `json:"acknowledged"`
+	DesiredRevision int64            `json:"desiredRevision"`
+	DesiredStateURL string           `json:"desiredStateUrl,omitempty"`
+	PendingCommands []PendingCommand `json:"pendingCommands,omitempty"`
+}
+
+// CommandResult is the outcome reported for an executed or rejected command.
+type CommandResult struct {
+	Status     string     `json:"status"`
+	ExitCode   *int       `json:"exitCode,omitempty"`
+	OutputText string     `json:"outputText,omitempty"`
+	ErrorText  string     `json:"errorText,omitempty"`
+	StartedAt  *time.Time `json:"startedAt,omitempty"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 }
 
 // APIError is a structured non-2xx response. It never includes the request token.
@@ -103,6 +132,24 @@ func (c *Client) Heartbeat(ctx context.Context, token string, req HeartbeatReque
 		return nil, err
 	}
 	return &out, nil
+}
+
+// AckCommand acknowledges a dispatched command before execution.
+func (c *Client) AckCommand(ctx context.Context, token, commandID string) error {
+	if token == "" || commandID == "" {
+		return errors.New("device token and command id are required")
+	}
+	path := "/v1/commands/" + url.PathEscape(commandID) + "/ack"
+	return c.doJSON(ctx, http.MethodPost, path, token, struct{}{}, nil)
+}
+
+// ReportCommandResult sends the final terminal status for a command.
+func (c *Client) ReportCommandResult(ctx context.Context, token, commandID string, result CommandResult) error {
+	if token == "" || commandID == "" {
+		return errors.New("device token and command id are required")
+	}
+	path := "/v1/commands/" + url.PathEscape(commandID) + "/result"
+	return c.doJSON(ctx, http.MethodPost, path, token, result, nil)
 }
 
 func (c *Client) doJSON(ctx context.Context, method, path, token string, in, out any) error {
