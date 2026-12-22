@@ -66,3 +66,36 @@ func TestDatabaseHelpersReportConnectionErrors(t *testing.T) {
 		t.Error("CurrentVersion(bad DSN) succeeded, want error")
 	}
 }
+
+func TestListReturnsEmbeddedMigrations(t *testing.T) {
+	all, err := List()
+	if err != nil {
+		t.Fatalf("List(): %v", err)
+	}
+	if len(all) == 0 {
+		t.Fatal("List() returned no migrations")
+	}
+	for i := 1; i < len(all); i++ {
+		if all[i].Version <= all[i-1].Version {
+			t.Fatalf("List() not sorted: %d then %d", all[i-1].Version, all[i].Version)
+		}
+	}
+}
+
+func TestLatestVersion(t *testing.T) {
+	latest, err := LatestVersion()
+	if err != nil {
+		t.Fatalf("LatestVersion(): %v", err)
+	}
+	if latest < 1 {
+		t.Fatalf("LatestVersion() = %d, want >= 1", latest)
+	}
+}
+
+func TestMigrateRejectsFutureTarget(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := Migrate(ctx, "postgres://invalid:invalid@127.0.0.1:1/nope?sslmode=disable", 999); err == nil || !strings.Contains(err.Error(), "newer than latest") {
+		t.Fatalf("Migrate(future target) error = %v, want future target error", err)
+	}
+}

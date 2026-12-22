@@ -52,7 +52,8 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
 ├── agent/ admin/ player/      # Placeholders (se implementan en sprints posteriores)
 ├── references/                # Clones upstream solo lectura (ignorado por Git)
 ├── Dockerfile                 # Imagen multi-stage de la API
-└── .github/workflows/ci.yml   # CI: lint, OpenAPI, unit, integration+contract+smoke
+├── .github/workflows/ci.yml   # CI: lint, vet, OpenAPI, unit, integration + smoke
+└── scripts/ci-local.sh        # Equivalente local del pipeline CI
 ```
 
 ## Requisitos
@@ -147,7 +148,9 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
 | Integration | `go test -tags=integration -p 1 -count=1 ./...` | PostgreSQL real: migraciones/roles/RLS, dos tenants, auth/MFA/refresh, enrolamiento/heartbeat, auditoría append-only. |
 | Contract | incluido en integration | Cada request/response HTTP real se valida contra `openapi/v1.yaml` con `kin-openapi`. |
 | Smoke | `./scripts/smoke.sh` | API arrancada contra PostgreSQL dev: health/ready, login/RBAC, aislamiento 403/404, logout, MFA challenge, OpenAPI check. |
-| E2E CI/PR | `.github/workflows/ci.yml` | Pipeline definido; ejecución real en GitHub Actions pendiente de repositorio/PR (no verificable localmente). |
+| E2E S0 | `./scripts/e2e-s0.sh` | Pipeline local, aislamiento cross-tenant, login/contexto/logout y rechazo de spec incompatible. |
+| CI (PR) | `.github/workflows/ci.yml` | Lint/vet, OpenAPI + baseline, unit e integration/contract + smoke con PostgreSQL 16. |
+| CI local | `scripts/ci-local.sh` | Orquesta lint/vet, OpenAPI, unit, integration y smoke; requiere PostgreSQL dev (`make bootstrap`). |
 
 > Los tests integration usan PostgreSQL real en `127.0.0.1:55432` y crean bases
 > temporales `samba_test_<hex>`; se ejecutan con `-p 1` porque el rol `samba_app` es
