@@ -2,7 +2,10 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,11 +39,19 @@ type recordedResult struct {
 	Result    CommandResult
 }
 
+type recordedUpload struct {
+	CommandID   string
+	Size        int
+	ContentType string
+}
+
 type fakeCommandAPI struct {
 	mu              sync.Mutex
 	acks            []string
 	results         []recordedResult
+	uploads         []recordedUpload
 	conflictResults bool
+	failUploads     bool
 	srv             *httptest.Server
 }
 
@@ -52,6 +63,37 @@ func newFakeCommandAPI(t *testing.T) *fakeCommandAPI {
 		if r.Header.Get("Authorization") != "Bearer dev-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"error":{"code":"unauthorized","message":"bad token"}}`))
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/screenshots" {
+			content, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read screenshot upload: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			f.mu.Lock()
+			f.uploads = append(f.uploads, recordedUpload{
+				CommandID:   r.URL.Query().Get("commandId"),
+				Size:        len(content),
+				ContentType: r.Header.Get("Content-Type"),
+			})
+			fail := f.failUploads
+			f.mu.Unlock()
+			if fail {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"error":{"code":"internal_error","message":"upload failed"}}`))
+				return
+			}
+			sum := sha256.Sum256(content)
+			id := uuid.NewString()
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"screenshotId": id,
+				"url":          "/v1/screenshots/" + id,
+				"sha256":       hex.EncodeToString(sum[:]),
+				"bytes":        len(content),
+			})
 			return
 		}
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
@@ -95,6 +137,12 @@ func (f *fakeCommandAPI) snapshot() ([]string, []recordedResult) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.acks...), append([]recordedResult(nil), f.results...)
+}
+
+func (f *fakeCommandAPI) uploadSnapshot() []recordedUpload {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]recordedUpload(nil), f.uploads...)
 }
 
 func newTestAgent(t *testing.T, apiURL string) (*Agent, *State) {
@@ -159,7 +207,16 @@ func TestAgentProcessesSignedScreenshotAndDeduplicates(t *testing.T) {
 	api := newFakeCommandAPI(t)
 	agent, state := newTestAgent(t, api.srv.URL)
 	now := time.Now().UTC()
-	exec := &stubExecutor{result: CommandResult{Status: "SUCCEEDED", OutputText: `{"path":"/tmp/x.png"}`, ExitCode: intPtrTest(0)}}
+	pngPath := filepath.Join(t.TempDir(), "shot.png")
+	pngBytes := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, []byte("agent-png")...)
+	if err := os.WriteFile(pngPath, pngBytes, 0o600); err != nil {
+		t.Fatalf("write png: %v", err)
+	}
+	sum := sha256.Sum256(pngBytes)
+	metaRaw, _ := json.Marshal(screenshotMetadata{
+		Format: "png", Path: pngPath, Bytes: int64(len(pngBytes)), SHA256: hex.EncodeToString(sum[:]), Tool: "import",
+	})
+	exec := &stubExecutor{result: CommandResult{Status: "SUCCEEDED", OutputText: string(metaRaw), ExitCode: intPtrTest(0)}}
 	agent.executor = exec
 
 	cmd := signedPending(t, state, "screenshot", map[string]any{"format": "png"}, now.Add(-time.Second), now.Add(time.Minute))
@@ -173,6 +230,19 @@ func TestAgentProcessesSignedScreenshotAndDeduplicates(t *testing.T) {
 	}
 	if len(results) != 1 || results[0].Result.Status != "SUCCEEDED" || results[0].CommandID != cmd.CommandID {
 		t.Fatalf("results = %+v, want one SUCCEEDED", results)
+	}
+	var uploadedMeta screenshotMetadata
+	if err := json.Unmarshal([]byte(results[0].Result.OutputText), &uploadedMeta); err != nil {
+		t.Fatalf("output metadata = %q (%v)", results[0].Result.OutputText, err)
+	}
+	if uploadedMeta.ScreenshotID == "" || !strings.HasPrefix(uploadedMeta.URL, "/v1/screenshots/") ||
+		uploadedMeta.SHA256 != hex.EncodeToString(sum[:]) || uploadedMeta.Bytes != int64(len(pngBytes)) {
+		t.Fatalf("uploaded metadata = %+v, want screenshotId/url/sha256/bytes", uploadedMeta)
+	}
+	uploads := api.uploadSnapshot()
+	if len(uploads) != 1 || uploads[0].CommandID != cmd.CommandID || uploads[0].Size != len(pngBytes) ||
+		uploads[0].ContentType != "image/png" {
+		t.Fatalf("uploads = %+v, want one PNG upload for %s", uploads, cmd.CommandID)
 	}
 	records, err := agent.store.LoadCommandRecords()
 	if err != nil {
@@ -195,6 +265,54 @@ func TestAgentProcessesSignedScreenshotAndDeduplicates(t *testing.T) {
 	acks, results = api.snapshot()
 	if len(acks) != 1 || len(results) != 2 {
 		t.Fatalf("after redelivery acks=%d results=%d, want 1/2", len(acks), len(results))
+	}
+	if uploads := api.uploadSnapshot(); len(uploads) != 1 {
+		t.Fatalf("uploads after redelivery = %d, want 1", len(uploads))
+	}
+}
+
+func TestAgentScreenshotUploadFailureMarksCommandFailed(t *testing.T) {
+	api := newFakeCommandAPI(t)
+	api.failUploads = true
+	agent, state := newTestAgent(t, api.srv.URL)
+	now := time.Now().UTC()
+	pngPath := filepath.Join(t.TempDir(), "shot.png")
+	pngBytes := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, []byte("agent-png")...)
+	if err := os.WriteFile(pngPath, pngBytes, 0o600); err != nil {
+		t.Fatalf("write png: %v", err)
+	}
+	metaRaw, _ := json.Marshal(screenshotMetadata{Format: "png", Path: pngPath, Bytes: int64(len(pngBytes)), Tool: "ffmpeg"})
+	agent.executor = &stubExecutor{result: CommandResult{Status: "SUCCEEDED", OutputText: string(metaRaw), ExitCode: intPtrTest(0)}}
+	cmd := signedPending(t, state, "screenshot", map[string]any{"format": "png"}, now.Add(-time.Second), now.Add(time.Minute))
+	agent.processPendingCommand(context.Background(), state, cmd)
+	_, results := api.snapshot()
+	if len(results) != 1 || results[0].Result.Status != "FAILED" ||
+		!strings.Contains(results[0].Result.ErrorText, "screenshot upload failed") {
+		t.Fatalf("results = %+v, want FAILED with upload error", results)
+	}
+	records, err := agent.store.LoadCommandRecords()
+	if err != nil {
+		t.Fatalf("LoadCommandRecords: %v", err)
+	}
+	if rec := records[cmd.CommandID]; rec.State != "FAILED" || rec.Result == nil {
+		t.Fatalf("local record = %+v, want FAILED", rec)
+	}
+}
+
+func TestAgentScreenshotMissingLocalPathMarksCommandFailed(t *testing.T) {
+	api := newFakeCommandAPI(t)
+	agent, state := newTestAgent(t, api.srv.URL)
+	now := time.Now().UTC()
+	agent.executor = &stubExecutor{result: CommandResult{Status: "SUCCEEDED", OutputText: `{"format":"png"}`, ExitCode: intPtrTest(0)}}
+	cmd := signedPending(t, state, "screenshot", map[string]any{"format": "png"}, now.Add(-time.Second), now.Add(time.Minute))
+	agent.processPendingCommand(context.Background(), state, cmd)
+	_, results := api.snapshot()
+	if len(results) != 1 || results[0].Result.Status != "FAILED" ||
+		!strings.Contains(results[0].Result.ErrorText, "path is missing") {
+		t.Fatalf("results = %+v, want FAILED with missing path", results)
+	}
+	if uploads := api.uploadSnapshot(); len(uploads) != 0 {
+		t.Fatalf("uploads = %d, want 0", len(uploads))
 	}
 }
 
@@ -333,7 +451,7 @@ func TestAgentResultConflictIsIgnored(t *testing.T) {
 	exec := &stubExecutor{result: CommandResult{Status: "SUCCEEDED"}}
 	agent.executor = exec
 	api.conflictResults = true
-	cmd := signedPending(t, state, "screenshot", nil, now.Add(-time.Second), now.Add(time.Minute))
+	cmd := signedPending(t, state, "reboot", map[string]any{"delaySeconds": float64(0)}, now.Add(-time.Second), now.Add(time.Minute))
 	agent.processPendingCommand(context.Background(), state, cmd)
 	records, err := agent.store.LoadCommandRecords()
 	if err != nil {

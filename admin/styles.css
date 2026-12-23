@@ -712,3 +712,21 @@ tbody tr:hover {
     margin-bottom: 0.5rem;
   }
 }
+
+.screenshot-block {
+  margin-top: 0.55rem;
+}
+
+.screenshot-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.screenshot-caption {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+}

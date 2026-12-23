@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -76,6 +77,14 @@ type CommandResult struct {
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 }
 
+// ScreenshotUploadResponse is returned after uploading a PNG capture.
+type ScreenshotUploadResponse struct {
+	ScreenshotID string `json:"screenshotId"`
+	URL          string `json:"url"`
+	SHA256       string `json:"sha256"`
+	Bytes        int64  `json:"bytes,omitempty"`
+}
+
 // APIError is a structured non-2xx response. It never includes the request token.
 type APIError struct {
 	StatusCode int
@@ -94,6 +103,7 @@ func (e *APIError) Error() string {
 type Client struct {
 	baseURL   string
 	http      *http.Client
+	upload    *http.Client
 	userAgent string
 }
 
@@ -103,9 +113,14 @@ func NewClient(cfg Config) *Client {
 	if timeout <= 0 {
 		timeout = DefaultRequestTimeout
 	}
+	uploadTimeout := timeout
+	if uploadTimeout < 60*time.Second {
+		uploadTimeout = 60 * time.Second
+	}
 	return &Client{
 		baseURL:   strings.TrimRight(cfg.APIURL, "/"),
 		http:      &http.Client{Timeout: timeout},
+		upload:    &http.Client{Timeout: uploadTimeout},
 		userAgent: "samba-agent/" + cfg.Version,
 	}
 }
@@ -150,6 +165,64 @@ func (c *Client) ReportCommandResult(ctx context.Context, token, commandID strin
 	}
 	path := "/v1/commands/" + url.PathEscape(commandID) + "/result"
 	return c.doJSON(ctx, http.MethodPost, path, token, result, nil)
+}
+
+// UploadScreenshot uploads a PNG capture for a command (POST /v1/screenshots).
+func (c *Client) UploadScreenshot(ctx context.Context, token, commandID, filePath string) (*ScreenshotUploadResponse, error) {
+	if token == "" || commandID == "" || strings.TrimSpace(filePath) == "" {
+		return nil, errors.New("device token, command id and screenshot path are required")
+	}
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("open screenshot: %w", err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat screenshot: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() <= 0 {
+		return nil, errors.New("screenshot file is empty or not regular")
+	}
+	endpoint := c.baseURL + "/v1/screenshots?commandId=" + url.QueryEscape(commandID)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, f)
+	if err != nil {
+		return nil, fmt.Errorf("build request: %w", err)
+	}
+	httpReq.ContentLength = info.Size()
+	httpReq.Header.Set("Content-Type", "image/png")
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("User-Agent", c.userAgent)
+	httpReq.Header.Set("Authorization", "Bearer "+token)
+	resp, err := c.upload.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("request POST /v1/screenshots: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		apiErr := &APIError{StatusCode: resp.StatusCode}
+		var env struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if json.Unmarshal(body, &env) == nil {
+			apiErr.Code = env.Error.Code
+		}
+		return nil, apiErr
+	}
+	var out ScreenshotUploadResponse
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	if out.ScreenshotID == "" || out.URL == "" {
+		return nil, errors.New("screenshot upload response is missing screenshotId or url")
+	}
+	return &out, nil
 }
 
 func (c *Client) doJSON(ctx context.Context, method, path, token string, in, out any) error {

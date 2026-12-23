@@ -62,7 +62,12 @@ instalador/bootstrap del agente (o agente ya instalado).
 
 Casos de error: codigo invalido/vencido/ya usado, version agente menor a minima, sin
 conectividad, disco/permisos insuficientes, token invalido. No revelar secretos en logs.
-El token debe rotarse/revocarse; el codigo no debe reutilizarse.
+El token debe rotarse/revocarse; el codigo no debe reutilizarse. En la API v1 la rotacion se
+expone con `POST /v1/devices/{deviceId}/tokens/rotate` (revoca tokens activos y devuelve el
+token nuevo una sola vez, con `ttlSeconds` opcional 300–31536000) y la revocacion con
+`POST /v1/devices/{deviceId}/tokens/revoke`; ambas requieren `devices:write`, respetan
+scope/cross-tenant (403 auditado `authz.denied`) y auditan `device.token.rotate` /
+`device.token.revoke`.
 
 ## 4. Catálogo v1
 
@@ -71,7 +76,7 @@ El token debe rotarse/revocarse; el codigo no debe reutilizarse.
 | Comando | Proposito | Entrada | Salida/efecto | Notas |
 |---|---|---|---|---|
 | `heartbeat` / telemetria | Mantener estado y metricas basicas | Periodicidad del agente | Versiones, estado, CPU/RAM/disco, display, errores | No es comando remoto; evento periodico. Idempotente por latido. |
-| `screenshot` | Capturar la pantalla actual | Opciones: ruta/calidad/formato; sin datos sensibles si es posible | Imagen/referencia y metadata; error si no hay display/permiso | Requiere sesion/display. Windows/Linux X11 tipico; Wayland/headless puede fallar. No leer contenido privado mas all de lo que la pantalla muestre. |
+| `screenshot` | Capturar la pantalla actual | Opciones: ruta/calidad/formato; sin datos sensibles si es posible | Imagen/referencia y metadata; error si no hay display/permiso | Requiere sesion/display. Windows/Linux X11 tipico; Wayland/headless puede fallar. No leer contenido privado mas all de lo que la pantalla muestre. El agente sube el PNG con `POST /v1/screenshots?commandId=...` (deviceBearer, max 25 MiB, SHA-256) y el operador lo descarga con `GET /v1/screenshots/{id}` (`commands:read`, RLS/cross-tenant). |
 | `reboot` | Reiniciar el equipo | Opciones: delay, motivo, flags segun SO | Aceptado/scheduled; luego offline/online | Requiere politica/aprobacion segun caso. Evitar durante actualizaciones criticas. Idempotente; esperar reconexion. |
 
 Comandos no incluidos en v1: shell arbitrario, shutdown, cambios de red/firewall/usuarios,

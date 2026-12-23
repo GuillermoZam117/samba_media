@@ -1281,6 +1281,21 @@ type DeviceList struct {
 	Total *int `json:"total,omitempty"`
 }
 
+// DeviceTokenRevocation defines model for DeviceTokenRevocation.
+type DeviceTokenRevocation struct {
+	DeviceId     openapi_types.UUID `json:"deviceId"`
+	RevokedCount int                `json:"revokedCount"`
+}
+
+// DeviceTokenRotation defines model for DeviceTokenRotation.
+type DeviceTokenRotation struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	DeviceId  openapi_types.UUID `json:"deviceId"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	Token     string             `json:"token"`
+	TokenId   openapi_types.UUID `json:"tokenId"`
+}
+
 // EnrollRequest defines model for EnrollRequest.
 type EnrollRequest struct {
 	AgentVersion string `json:"agentVersion"`
@@ -1524,6 +1539,12 @@ type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// RotateDeviceTokenRequest defines model for RotateDeviceTokenRequest.
+type RotateDeviceTokenRequest struct {
+	// TtlSeconds Vigencia opcional del token nuevo en segundos; si se omite no expira.
+	TtlSeconds *int `json:"ttlSeconds,omitempty"`
+}
+
 // Site defines model for Site.
 type Site struct {
 	ClientId  openapi_types.UUID `json:"clientId"`
@@ -1660,6 +1681,12 @@ type ListDevicesParams struct {
 	Offset    *int                `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// UploadScreenshotParams defines parameters for UploadScreenshot.
+type UploadScreenshotParams struct {
+	// CommandId Comando screenshot al que se asocia la captura (debe pertenecer al dispositivo autenticado).
+	CommandId *openapi_types.UUID `form:"commandId,omitempty" json:"commandId,omitempty"`
+}
+
 // PostAgentUpdatesJSONRequestBody defines body for PostAgentUpdates for application/json ContentType.
 type PostAgentUpdatesJSONRequestBody = AgentUpdateRequest
 
@@ -1698,6 +1725,9 @@ type PostDeviceStateJSONRequestBody = StateReport
 
 // CreateDeviceJSONRequestBody defines body for CreateDevice for application/json ContentType.
 type CreateDeviceJSONRequestBody = CreateDeviceRequest
+
+// RotateDeviceTokenJSONRequestBody defines body for RotateDeviceToken for application/json ContentType.
+type RotateDeviceTokenJSONRequestBody = RotateDeviceTokenRequest
 
 // PostEnrollmentsJSONRequestBody defines body for PostEnrollments for application/json ContentType.
 type PostEnrollmentsJSONRequestBody = CreateEnrollmentRequest
@@ -2040,6 +2070,29 @@ type ClientInterface interface {
 	// Corresponds with GET /devices/{deviceId} (the `GetDevice` operationId).
 	GetDevice(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevokeDeviceTokens Revocar tokens activos de dispositivo
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/revoke (the `RevokeDeviceTokens` operationId).
+	RevokeDeviceTokens(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateDeviceTokenWithBody Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+	//
+	// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+	RotateDeviceTokenWithBody(ctx context.Context, deviceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateDeviceToken Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+	//
+	// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+	RotateDeviceToken(ctx context.Context, deviceId openapi_types.UUID, body RotateDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostEnrollmentsWithBody Crear código/token de enrolamiento (admin)
 	//
 	// Takes any type of body and a specified content type.
@@ -2088,12 +2141,17 @@ type ClientInterface interface {
 	// Corresponds with GET /readyz (the `GetReady` operationId).
 	GetReady(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostScreenshotsWithBody Subir resultado de screenshot
+	// UploadScreenshotWithBody Subir resultado de screenshot
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /screenshots (the `PostScreenshots` operationId).
-	PostScreenshotsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /screenshots (the `UploadScreenshot` operationId).
+	UploadScreenshotWithBody(ctx context.Context, params *UploadScreenshotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScreenshot Descargar captura PNG de un dispositivo visible
+	//
+	// Corresponds with GET /screenshots/{screenshotId} (the `GetScreenshot` operationId).
+	GetScreenshot(ctx context.Context, screenshotId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSites Listar sitios del cliente activo
 	//
@@ -2785,6 +2843,59 @@ func (c *APIClient) GetDevice(ctx context.Context, deviceId openapi_types.UUID, 
 	return c.Client.Do(req)
 }
 
+// RevokeDeviceTokens Revocar tokens activos de dispositivo
+//
+// Corresponds with POST /devices/{deviceId}/tokens/revoke (the `RevokeDeviceTokens` operationId).
+func (c *APIClient) RevokeDeviceTokens(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeDeviceTokensRequest(c.Server, deviceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateDeviceTokenWithBody Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+//
+// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+func (c *APIClient) RotateDeviceTokenWithBody(ctx context.Context, deviceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateDeviceTokenRequestWithBody(c.Server, deviceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateDeviceToken Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+//
+// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+func (c *APIClient) RotateDeviceToken(ctx context.Context, deviceId openapi_types.UUID, body RotateDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateDeviceTokenRequest(c.Server, deviceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostEnrollmentsWithBody Crear código/token de enrolamiento (admin)
 //
 // Takes any type of body and a specified content type.
@@ -2913,13 +3024,28 @@ func (c *APIClient) GetReady(ctx context.Context, reqEditors ...RequestEditorFn)
 	return c.Client.Do(req)
 }
 
-// PostScreenshotsWithBody Subir resultado de screenshot
+// UploadScreenshotWithBody Subir resultado de screenshot
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /screenshots (the `PostScreenshots` operationId).
-func (c *APIClient) PostScreenshotsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPostScreenshotsRequestWithBody(c.Server, contentType, body)
+// Corresponds with POST /screenshots (the `UploadScreenshot` operationId).
+func (c *APIClient) UploadScreenshotWithBody(ctx context.Context, params *UploadScreenshotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadScreenshotRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetScreenshot Descargar captura PNG de un dispositivo visible
+//
+// Corresponds with GET /screenshots/{screenshotId} (the `GetScreenshot` operationId).
+func (c *APIClient) GetScreenshot(ctx context.Context, screenshotId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScreenshotRequest(c.Server, screenshotId)
 	if err != nil {
 		return nil, err
 	}
@@ -4114,6 +4240,87 @@ func NewGetDeviceRequest(server string, deviceId openapi_types.UUID) (*http.Requ
 	return req, nil
 }
 
+// NewRevokeDeviceTokensRequest constructs an http.Request for the RevokeDeviceTokens method
+func NewRevokeDeviceTokensRequest(server string, deviceId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "deviceId", deviceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/devices/" + pathParam0 + "/tokens/revoke"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRotateDeviceTokenRequest calls the generic RotateDeviceToken builder with application/json body
+func NewRotateDeviceTokenRequest(server string, deviceId openapi_types.UUID, body RotateDeviceTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateDeviceTokenRequestWithBody(server, deviceId, "application/json", bodyReader)
+}
+
+// NewRotateDeviceTokenRequestWithBody constructs an http.Request for the RotateDeviceToken method, with any body, and a specified content type
+func NewRotateDeviceTokenRequestWithBody(server string, deviceId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "deviceId", deviceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/devices/" + pathParam0 + "/tokens/rotate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostEnrollmentsRequest calls the generic PostEnrollments builder with application/json body
 func NewPostEnrollmentsRequest(server string, body PostEnrollmentsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -4309,8 +4516,8 @@ func NewGetReadyRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewPostScreenshotsRequestWithBody constructs an http.Request for the PostScreenshots method, with any body, and a specified content type
-func NewPostScreenshotsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+// NewUploadScreenshotRequestWithBody constructs an http.Request for the UploadScreenshot method, with any body, and a specified content type
+func NewUploadScreenshotRequestWithBody(server string, params *UploadScreenshotParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -4328,12 +4535,73 @@ func NewPostScreenshotsRequestWithBody(server string, contentType string, body i
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.CommandId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "commandId", *params.CommandId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetScreenshotRequest constructs an http.Request for the GetScreenshot method
+func NewGetScreenshotRequest(server string, screenshotId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "screenshotId", screenshotId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/screenshots/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -4873,6 +5141,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /devices/{deviceId} (the `GetDevice` operationId).
 	GetDeviceWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDeviceResponse, error)
 
+	// RevokeDeviceTokensWithResponse Revocar tokens activos de dispositivo
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/revoke (the `RevokeDeviceTokens` operationId).
+	RevokeDeviceTokensWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeDeviceTokensResponse, error)
+
+	// RotateDeviceTokenWithBodyWithResponse Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+	//
+	// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+	RotateDeviceTokenWithBodyWithResponse(ctx context.Context, deviceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateDeviceTokenResponse, error)
+
+	// RotateDeviceTokenWithResponse Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+	//
+	// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+	RotateDeviceTokenWithResponse(ctx context.Context, deviceId openapi_types.UUID, body RotateDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateDeviceTokenResponse, error)
+
 	// PostEnrollmentsWithBodyWithResponse Crear código/token de enrolamiento (admin)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4929,12 +5222,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /readyz (the `GetReady` operationId).
 	GetReadyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReadyResponse, error)
 
-	// PostScreenshotsWithBodyWithResponse Subir resultado de screenshot
+	// UploadScreenshotWithBodyWithResponse Subir resultado de screenshot
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /screenshots (the `PostScreenshots` operationId).
-	PostScreenshotsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostScreenshotsResponse, error)
+	// Corresponds with POST /screenshots (the `UploadScreenshot` operationId).
+	UploadScreenshotWithBodyWithResponse(ctx context.Context, params *UploadScreenshotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadScreenshotResponse, error)
+
+	// GetScreenshotWithResponse Descargar captura PNG de un dispositivo visible
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /screenshots/{screenshotId} (the `GetScreenshot` operationId).
+	GetScreenshotWithResponse(ctx context.Context, screenshotId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetScreenshotResponse, error)
 
 	// ListSitesWithResponse Listar sitios del cliente activo
 	//
@@ -6487,6 +6787,144 @@ func (r GetDeviceResponse) ContentType() string {
 	return ""
 }
 
+type RevokeDeviceTokensResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeviceTokenRevocation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevokeDeviceTokensResponse) GetJSON200() *DeviceTokenRevocation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RevokeDeviceTokensResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RevokeDeviceTokensResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RevokeDeviceTokensResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RevokeDeviceTokensResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeDeviceTokensResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeDeviceTokensResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeDeviceTokensResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeDeviceTokensResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateDeviceTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeviceTokenRotation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateDeviceTokenResponse) GetJSON200() *DeviceTokenRotation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RotateDeviceTokenResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RotateDeviceTokenResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RotateDeviceTokenResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RotateDeviceTokenResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateDeviceTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateDeviceTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateDeviceTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateDeviceTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostEnrollmentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6838,19 +7276,29 @@ func (r GetReadyResponse) ContentType() string {
 	return ""
 }
 
-type PostScreenshotsResponse struct {
+type UploadScreenshotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *struct {
+		Bytes        *int                `json:"bytes,omitempty"`
 		ScreenshotId *openapi_types.UUID `json:"screenshotId,omitempty"`
 		Sha256       *string             `json:"sha256,omitempty"`
 		Url          *string             `json:"url,omitempty"`
 	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *ErrorResponse
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r PostScreenshotsResponse) GetJSON201() *struct {
+func (r UploadScreenshotResponse) GetJSON201() *struct {
+	Bytes        *int                `json:"bytes,omitempty"`
 	ScreenshotId *openapi_types.UUID `json:"screenshotId,omitempty"`
 	Sha256       *string             `json:"sha256,omitempty"`
 	Url          *string             `json:"url,omitempty"`
@@ -6858,13 +7306,33 @@ func (r PostScreenshotsResponse) GetJSON201() *struct {
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UploadScreenshotResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UploadScreenshotResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UploadScreenshotResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r UploadScreenshotResponse) GetJSON413() *ErrorResponse {
+	return r.JSON413
+}
+
 // GetBody returns the raw response body bytes
-func (r PostScreenshotsResponse) GetBody() []byte {
+func (r UploadScreenshotResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r PostScreenshotsResponse) Status() string {
+func (r UploadScreenshotResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -6872,7 +7340,7 @@ func (r PostScreenshotsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r PostScreenshotsResponse) StatusCode() int {
+func (r UploadScreenshotResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -6880,7 +7348,69 @@ func (r PostScreenshotsResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r PostScreenshotsResponse) ContentType() string {
+func (r UploadScreenshotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScreenshotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetScreenshotResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetScreenshotResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScreenshotResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetScreenshotResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScreenshotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScreenshotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScreenshotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScreenshotResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7798,6 +8328,49 @@ func (c *ClientWithResponses) GetDeviceWithResponse(ctx context.Context, deviceI
 	return ParseGetDeviceResponse(rsp)
 }
 
+// RevokeDeviceTokensWithResponse Revocar tokens activos de dispositivo
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{deviceId}/tokens/revoke (the `RevokeDeviceTokens` operationId).
+func (c *ClientWithResponses) RevokeDeviceTokensWithResponse(ctx context.Context, deviceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeDeviceTokensResponse, error) {
+	rsp, err := c.RevokeDeviceTokens(ctx, deviceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeDeviceTokensResponse(rsp)
+}
+
+// RotateDeviceTokenWithBodyWithResponse Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+//
+// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+func (c *ClientWithResponses) RotateDeviceTokenWithBodyWithResponse(ctx context.Context, deviceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateDeviceTokenResponse, error) {
+	rsp, err := c.RotateDeviceTokenWithBody(ctx, deviceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateDeviceTokenResponse(rsp)
+}
+
+// RotateDeviceTokenWithResponse Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+//
+// Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta. El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{deviceId}/tokens/rotate (the `RotateDeviceToken` operationId).
+func (c *ClientWithResponses) RotateDeviceTokenWithResponse(ctx context.Context, deviceId openapi_types.UUID, body RotateDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateDeviceTokenResponse, error) {
+	rsp, err := c.RotateDeviceToken(ctx, deviceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateDeviceTokenResponse(rsp)
+}
+
 // PostEnrollmentsWithBodyWithResponse Crear código/token de enrolamiento (admin)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -7902,17 +8475,30 @@ func (c *ClientWithResponses) GetReadyWithResponse(ctx context.Context, reqEdito
 	return ParseGetReadyResponse(rsp)
 }
 
-// PostScreenshotsWithBodyWithResponse Subir resultado de screenshot
+// UploadScreenshotWithBodyWithResponse Subir resultado de screenshot
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /screenshots (the `PostScreenshots` operationId).
-func (c *ClientWithResponses) PostScreenshotsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostScreenshotsResponse, error) {
-	rsp, err := c.PostScreenshotsWithBody(ctx, contentType, body, reqEditors...)
+// Corresponds with POST /screenshots (the `UploadScreenshot` operationId).
+func (c *ClientWithResponses) UploadScreenshotWithBodyWithResponse(ctx context.Context, params *UploadScreenshotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadScreenshotResponse, error) {
+	rsp, err := c.UploadScreenshotWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParsePostScreenshotsResponse(rsp)
+	return ParseUploadScreenshotResponse(rsp)
+}
+
+// GetScreenshotWithResponse Descargar captura PNG de un dispositivo visible
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /screenshots/{screenshotId} (the `GetScreenshot` operationId).
+func (c *ClientWithResponses) GetScreenshotWithResponse(ctx context.Context, screenshotId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetScreenshotResponse, error) {
+	rsp, err := c.GetScreenshot(ctx, screenshotId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScreenshotResponse(rsp)
 }
 
 // ListSitesWithResponse Listar sitios del cliente activo
@@ -9173,6 +9759,114 @@ func ParseGetDeviceResponse(rsp *http.Response) (*GetDeviceResponse, error) {
 	return response, nil
 }
 
+// ParseRevokeDeviceTokensResponse parses an HTTP response from a RevokeDeviceTokensWithResponse call
+func ParseRevokeDeviceTokensResponse(rsp *http.Response) (*RevokeDeviceTokensResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeDeviceTokensResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeviceTokenRevocation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateDeviceTokenResponse parses an HTTP response from a RotateDeviceTokenWithResponse call
+func ParseRotateDeviceTokenResponse(rsp *http.Response) (*RotateDeviceTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateDeviceTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeviceTokenRotation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePostEnrollmentsResponse parses an HTTP response from a PostEnrollmentsWithResponse call
 func ParsePostEnrollmentsResponse(rsp *http.Response) (*PostEnrollmentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -9434,15 +10128,15 @@ func ParseGetReadyResponse(rsp *http.Response) (*GetReadyResponse, error) {
 	return response, nil
 }
 
-// ParsePostScreenshotsResponse parses an HTTP response from a PostScreenshotsWithResponse call
-func ParsePostScreenshotsResponse(rsp *http.Response) (*PostScreenshotsResponse, error) {
+// ParseUploadScreenshotResponse parses an HTTP response from a UploadScreenshotWithResponse call
+func ParseUploadScreenshotResponse(rsp *http.Response) (*UploadScreenshotResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &PostScreenshotsResponse{
+	response := &UploadScreenshotResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -9450,6 +10144,7 @@ func ParsePostScreenshotsResponse(rsp *http.Response) (*PostScreenshotsResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest struct {
+			Bytes        *int                `json:"bytes,omitempty"`
 			ScreenshotId *openapi_types.UUID `json:"screenshotId,omitempty"`
 			Sha256       *string             `json:"sha256,omitempty"`
 			Url          *string             `json:"url,omitempty"`
@@ -9458,6 +10153,81 @@ func ParsePostScreenshotsResponse(rsp *http.Response) (*PostScreenshotsResponse,
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScreenshotResponse parses an HTTP response from a GetScreenshotWithResponse call
+func ParseGetScreenshotResponse(rsp *http.Response) (*GetScreenshotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScreenshotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

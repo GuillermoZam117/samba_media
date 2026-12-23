@@ -27,6 +27,7 @@ SITE_A1="bbbbbbbb-1111-4111-8111-111111111111"
 TMP_DIR="$(mktemp -d)"
 API_PID=""
 AGENT_PID=""
+XVFB_PID=""
 cleanup() {
   if [[ -n "${AGENT_PID}" ]]; then
     kill "${AGENT_PID}" 2>/dev/null || true
@@ -35,6 +36,10 @@ cleanup() {
   if [[ -n "${API_PID}" ]]; then
     kill "${API_PID}" 2>/dev/null || true
     wait "${API_PID}" 2>/dev/null || true
+  fi
+  if [[ -n "${XVFB_PID}" ]]; then
+    kill "${XVFB_PID}" 2>/dev/null || true
+    wait "${XVFB_PID}" 2>/dev/null || true
   fi
   rm -rf "${TMP_DIR}"
 }
@@ -85,6 +90,14 @@ if ! go build -o "${TMP_DIR}/api" ./cmd/api; then
 fi
 if ! go build -o "${TMP_DIR}/samba-agent" ./agent/cmd/samba-agent; then
   echo "no se pudo compilar el agente" >&2
+  exit 1
+fi
+if ! command -v Xvfb >/dev/null 2>&1; then
+  echo "E2E-S1 requiere Xvfb para la captura real (instala xvfb)" >&2
+  exit 1
+fi
+if ! command -v ffmpeg >/dev/null 2>&1 && ! command -v import >/dev/null 2>&1 && ! command -v scrot >/dev/null 2>&1 && ! command -v gnome-screenshot >/dev/null 2>&1; then
+  echo "E2E-S1 requiere ffmpeg o una herramienta de captura X11 (import/scrot/gnome-screenshot)" >&2
   exit 1
 fi
 
@@ -324,6 +337,123 @@ if [[ -n "${DEVICE_ID:-}" ]]; then
 
   # El agente sigue vivo y sigue enviando heartbeats tras el fallo del comando.
   if kill -0 "${AGENT_PID}" 2>/dev/null; then ok "E2E-S1-008 agente sigue activo tras fallo"; else ko "E2E-S1-008 agente activo" "proceso terminó; log=$(head -c 300 "${TMP_DIR}/agent-2.log" 2>/dev/null || true)"; fi
+
+  # ---------- Captura real con Xvfb + herramienta X11, subida y descarga ----------
+  echo "==> E2E-S1-008/009: captura real Xvfb, subida PNG y descarga autenticada"
+  kill "${AGENT_PID}" 2>/dev/null || true
+  wait "${AGENT_PID}" 2>/dev/null || true
+  AGENT_PID=""
+
+  XVFB_DISPLAY=""
+  for n in $(seq 90 99); do
+    if [[ ! -e "/tmp/.X${n}-lock" && ! -e "/tmp/.X11-unix/X${n}" ]]; then
+      XVFB_DISPLAY=":${n}"
+      break
+    fi
+  done
+  if [[ -z "${XVFB_DISPLAY}" ]]; then
+    ko "E2E-S1-008 Xvfb display libre" "sin display libre en :90-:99"
+  else
+    Xvfb "${XVFB_DISPLAY}" -screen 0 800x600x24 -nolisten tcp >"${TMP_DIR}/xvfb.log" 2>&1 &
+    XVFB_PID=$!
+    DISPLAY_NUM="${XVFB_DISPLAY#:}"
+    for _ in $(seq 1 50); do
+      if [[ -S "/tmp/.X11-unix/X${DISPLAY_NUM}" ]]; then break; fi
+      if ! kill -0 "${XVFB_PID}" 2>/dev/null; then break; fi
+      sleep 0.1
+    done
+    if [[ -S "/tmp/.X11-unix/X${DISPLAY_NUM}" ]]; then
+      ok "E2E-S1-008 Xvfb activo en ${XVFB_DISPLAY}"
+    else
+      ko "E2E-S1-008 Xvfb activo" "log=$(head -c 300 "${TMP_DIR}/xvfb.log" 2>/dev/null || true)"
+    fi
+
+    HB_BEFORE="$(grep -c '"event":"heartbeat"' "${JOURNAL}" 2>/dev/null || true)"
+    DISPLAY="${XVFB_DISPLAY}" \
+      SAMBA_API_URL="${API_URL}" \
+      SAMBA_AGENT_STATE_DIR="${STATE_DIR}" \
+      SAMBA_AGENT_INTERVAL="300ms" \
+      SAMBA_AGENT_VERSION="0.1.0" \
+      "${TMP_DIR}/samba-agent" >"${TMP_DIR}/agent-3.log" 2>&1 &
+    AGENT_PID=$!
+    for _ in $(seq 1 100); do
+      HB_NOW="$(grep -c '"event":"heartbeat"' "${JOURNAL}" 2>/dev/null || true)"
+      if [[ "${HB_NOW:-0}" -gt "${HB_BEFORE:-0}" ]]; then break; fi
+      if ! kill -0 "${AGENT_PID}" 2>/dev/null; then break; fi
+      sleep 0.1
+    done
+    HB_NOW="$(grep -c '"event":"heartbeat"' "${JOURNAL}" 2>/dev/null || true)"
+    if [[ "${HB_NOW:-0}" -gt "${HB_BEFORE:-0}" ]]; then
+      ok "E2E-S1-008 agente reanuda heartbeat con display X real"
+    else
+      ko "E2E-S1-008 heartbeat con Xvfb" "before=${HB_BEFORE} now=${HB_NOW} log=$(head -c 300 "${TMP_DIR}/agent-3.log" 2>/dev/null || true)"
+    fi
+
+    status="$(request GET "/v1/devices/${DEVICE_ID}" "${TOKEN}")"
+    expect_status "E2E-S1-008 detalle con Xvfb 200" "${status}" "200"
+    expect_jq "E2E-S1-008 capability screenshot true con Xvfb" '.capabilities.screenshot.supported' "true"
+
+    IDEM_SHOT="e2e-s1-shot-$(date +%s)-${RANDOM}"
+    SHOT_CMD_BODY="{\"type\":\"screenshot\",\"deviceId\":\"${DEVICE_ID}\",\"payload\":{\"format\":\"png\"},\"ttlSeconds\":120,\"idempotencyKey\":\"${IDEM_SHOT}\"}"
+    status="$(request POST /v1/commands "${TOKEN}" "${SHOT_CMD_BODY}")"
+    expect_status "E2E-S1-008 crear comando screenshot real 201" "${status}" "201"
+    SHOT_COMMAND_ID="$(jq -r '.command.id // empty' "${TMP_DIR}/body")"
+    if [[ -n "${SHOT_COMMAND_ID}" ]]; then
+      ok "E2E-S1-008 commandId screenshot real emitido"
+
+      FINAL_STATUS=""
+      for _ in $(seq 1 150); do
+        status="$(request GET "/v1/commands/${SHOT_COMMAND_ID}" "${TOKEN}")"
+        FINAL_STATUS="$(jq -r '.status // empty' "${TMP_DIR}/body" 2>/dev/null || true)"
+        if [[ "${FINAL_STATUS}" == "SUCCEEDED" || "${FINAL_STATUS}" == "FAILED" || "${FINAL_STATUS}" == "EXPIRED" || "${FINAL_STATUS}" == "CANCELLED" ]]; then break; fi
+        sleep 0.2
+      done
+      check "E2E-S1-008 comando screenshot real SUCCEEDED" "${FINAL_STATUS}" "SUCCEEDED"
+      cp "${TMP_DIR}/body" "${TMP_DIR}/shot-command.json"
+      if [[ "${FINAL_STATUS}" == "SUCCEEDED" ]]; then
+        expect_jq "E2E-S1-008 resultado incluye screenshotId/url/sha256/bytes/tool" '(.results | length) == 1 and .results[0].status == "SUCCEEDED" and (.results[0].outputText | fromjson | (.screenshotId | length == 36) and (.url | startswith("/v1/screenshots/")) and (.sha256 | length == 64) and (.bytes > 0) and ((.tool // "") | length > 0))' "true"
+        SHOT_ID="$(jq -r '(.results[0].outputText | fromjson | .screenshotId) // empty' "${TMP_DIR}/shot-command.json")"
+        SHOT_URL="$(jq -r '(.results[0].outputText | fromjson | .url) // empty' "${TMP_DIR}/shot-command.json")"
+        SHOT_SHA="$(jq -r '(.results[0].outputText | fromjson | .sha256) // empty' "${TMP_DIR}/shot-command.json")"
+        SHOT_BYTES="$(jq -r '(.results[0].outputText | fromjson | .bytes) // 0' "${TMP_DIR}/shot-command.json")"
+        SHOT_TOOL="$(jq -r '(.results[0].outputText | fromjson | .tool) // empty' "${TMP_DIR}/shot-command.json")"
+        echo "    captura ${SHOT_ID} tool=${SHOT_TOOL} bytes=${SHOT_BYTES} sha256=${SHOT_SHA}"
+        if [[ -n "${SHOT_ID}" && -n "${SHOT_URL}" && -n "${SHOT_SHA}" ]]; then
+          status="$(curl -sS -D "${TMP_DIR}/shot-headers" -o "${TMP_DIR}/shot.png" -w '%{http_code}' -H "Authorization: Bearer ${TOKEN}" "${API_URL}${SHOT_URL}" || true)"
+          expect_status "E2E-S1-009 GET /v1/screenshots/{id} 200" "${status}" "200"
+          if tr -d '\r' < "${TMP_DIR}/shot-headers" | grep -qi '^content-type: image/png'; then
+            ok "E2E-S1-009 captura responde image/png"
+          else
+            ko "E2E-S1-009 captura content-type" "$(tr '\n' ' ' < "${TMP_DIR}/shot-headers" | head -c 200)"
+          fi
+          GOT_SHA="$(sha256sum "${TMP_DIR}/shot.png" 2>/dev/null | awk '{print $1}')"
+          check "E2E-S1-009 SHA-256 de captura descargada coincide" "${GOT_SHA}" "${SHOT_SHA}"
+          GOT_BYTES="$(stat -c '%s' "${TMP_DIR}/shot.png" 2>/dev/null || echo 0)"
+          check "E2E-S1-009 bytes descargados coinciden" "${GOT_BYTES}" "${SHOT_BYTES}"
+          MAGIC="$(head -c 8 "${TMP_DIR}/shot.png" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+          check "E2E-S1-009 captura descargada es PNG" "${MAGIC}" "89504e470d0a1a0a"
+          # El detalle del comando expone la referencia que consume el panel admin.
+          status="$(request GET "/v1/commands/${SHOT_COMMAND_ID}" "${TOKEN}")"
+          expect_status "E2E-S1-009 detalle comando con captura 200" "${status}" "200"
+          expect_jq "E2E-S1-009 panel puede extraer screenshotId del resultado" '(.results[0].outputText | fromjson | .screenshotId) == "'"${SHOT_ID}"'"' "true"
+        else
+          ko "E2E-S1-008 metadata de captura completa" "id=${SHOT_ID} url=${SHOT_URL} sha=${SHOT_SHA}"
+        fi
+      fi
+      if grep -q '"event":"screenshot_uploaded"' "${JOURNAL}" 2>/dev/null; then
+        ok "E2E-S1-008 journal registra screenshot_uploaded"
+      else
+        ko "E2E-S1-008 journal screenshot_uploaded" "evento ausente"
+      fi
+      if grep -qF "${DEVICE_TOKEN}" "${JOURNAL}" 2>/dev/null || grep -qF "${DEVICE_TOKEN}" "${COMMANDS_FILE}" 2>/dev/null; then
+        ko "E2E-S1-008 archivos locales sin token tras captura" "token encontrado"
+      else
+        ok "E2E-S1-008 journal/commands sin token tras captura"
+      fi
+    else
+      ko "E2E-S1-008 commandId screenshot real" "respuesta=$(cat "${TMP_DIR}/body")"
+    fi
+  fi
 fi
 
 echo "==> E2E-S1 summary: PASS=${PASS} FAIL=${FAIL}"

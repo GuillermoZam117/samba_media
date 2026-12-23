@@ -124,6 +124,8 @@ func (s *Server) Handler() http.Handler {
 			authed.Get("/devices", s.handleListDevices)
 			authed.Post("/devices", s.handleCreateDevice)
 			authed.Get("/devices/{deviceId}", s.handleGetDevice)
+			authed.Post("/devices/{deviceId}/tokens/rotate", s.handleRotateDeviceToken)
+			authed.Post("/devices/{deviceId}/tokens/revoke", s.handleRevokeDeviceTokens)
 
 			authed.Get("/users", s.handleListUsers)
 			authed.Post("/users", s.handleCreateUser)
@@ -136,6 +138,8 @@ func (s *Server) Handler() http.Handler {
 			authed.Get("/commands/{commandId}", s.handleGetCommand)
 			authed.Get("/commands/{commandId}/audit", s.handleCommandAudit)
 			authed.Post("/commands/{commandId}/cancel", s.handleCancelCommand)
+
+			authed.Get("/screenshots/{screenshotId}", s.handleGetScreenshot)
 		})
 
 		v1.Post("/device/enroll", s.handleDeviceEnroll)
@@ -144,6 +148,7 @@ func (s *Server) Handler() http.Handler {
 			dev.Post("/device/heartbeat", s.handleDeviceHeartbeat)
 			dev.Post("/commands/{commandId}/ack", s.handleCommandAck)
 			dev.Post("/commands/{commandId}/result", s.handleCommandResult)
+			dev.Post("/screenshots", s.handleUploadScreenshot)
 		})
 	})
 

@@ -31,6 +31,17 @@ type CommandExecutor interface {
 	Execute(ctx context.Context, cmd PendingCommand) CommandResult
 }
 
+// screenshotMetadata is the JSON outputText produced by a screenshot command.
+type screenshotMetadata struct {
+	Format       string `json:"format,omitempty"`
+	Path         string `json:"path,omitempty"`
+	Bytes        int64  `json:"bytes,omitempty"`
+	SHA256       string `json:"sha256,omitempty"`
+	Tool         string `json:"tool,omitempty"`
+	ScreenshotID string `json:"screenshotId,omitempty"`
+	URL          string `json:"url,omitempty"`
+}
+
 // SystemExecutor implements the allowlisted screenshot/reboot commands for
 // the local operating system with injectable hooks for tests.
 type SystemExecutor struct {
@@ -119,6 +130,7 @@ func (e *SystemExecutor) executeScreenshot(ctx context.Context, cmd PendingComma
 			candidate{tool: "import", args: []string{"-window", "root", outPath}},
 			candidate{tool: "scrot", args: []string{outPath}},
 			candidate{tool: "gnome-screenshot", args: []string{"-f", outPath}},
+			candidate{tool: "ffmpeg", args: []string{"-hide_banner", "-loglevel", "error", "-f", "x11grab", "-i", display, "-frames:v", "1", "-y", outPath}},
 		)
 	}
 
@@ -136,7 +148,7 @@ func (e *SystemExecutor) executeScreenshot(ctx context.Context, cmd PendingComma
 		if wayland != "" && display == "" {
 			return failedAt(started, e.Now(), "screenshot unavailable on Wayland: grim is not installed")
 		}
-		return failedAt(started, e.Now(), "screenshot unavailable: no supported capture tool found (install grim for Wayland or imagemagick/scrot/gnome-screenshot for X11)")
+		return failedAt(started, e.Now(), "screenshot unavailable: no supported capture tool found (install grim for Wayland or imagemagick/scrot/gnome-screenshot/ffmpeg for X11)")
 	}
 	output, err := e.Run(cctx, chosenPath, chosen.args...)
 	if err != nil {
@@ -171,13 +183,7 @@ func (e *SystemExecutor) executeScreenshot(ctx context.Context, cmd PendingComma
 	if err != nil {
 		return failedAt(started, e.Now(), fmt.Sprintf("hash screenshot output: %v", err))
 	}
-	meta := struct {
-		Format string `json:"format"`
-		Path   string `json:"path"`
-		Bytes  int64  `json:"bytes"`
-		SHA256 string `json:"sha256"`
-		Tool   string `json:"tool"`
-	}{
+	meta := screenshotMetadata{
 		Format: "png", Path: outPath, Bytes: info.Size(), SHA256: digest, Tool: chosen.tool,
 	}
 	raw, _ := json.Marshal(meta)

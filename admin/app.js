@@ -134,6 +134,7 @@
     currentDevice: null,
     commands: [],
     audit: new Map(),
+    screenshots: new Map(),
     mfaToken: '',
     commandIdempotencyKey: newUuid(),
     commandSubmitting: false,
@@ -381,6 +382,111 @@
     return data;
   }
 
+  async function fetchBinary(path, retry = true) {
+    const headers = { Accept: 'image/png' };
+    if (state.token) {
+      headers.Authorization = `Bearer ${state.token}`;
+    }
+    let resp;
+    try {
+      resp = await fetch(path, { headers });
+    } catch (_) {
+      const err = new Error('No se pudo conectar con la API. Revisa la conexión e inténtalo de nuevo.');
+      err.network = true;
+      throw err;
+    }
+    if (resp.status === 401 && state.refreshToken && retry) {
+      try {
+        await refreshSession();
+        return await fetchBinary(path, false);
+      } catch (refreshErr) {
+        if (refreshErr && (refreshErr.status === 401 || refreshErr.status === 403)) {
+          handleExpired();
+        }
+        throw refreshErr;
+      }
+    }
+    if (!resp.ok) {
+      const data = await readBody(resp);
+      const err = apiError(resp, data);
+      if (resp.status === 401) {
+        handleExpired();
+      }
+      throw err;
+    }
+    return resp.blob();
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('No se pudo leer la captura.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function extractScreenshotId(output) {
+    if (!output || typeof output !== 'object') {
+      return '';
+    }
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof output.screenshotId === 'string' && uuidPattern.test(output.screenshotId)) {
+      return output.screenshotId;
+    }
+    if (typeof output.url === 'string') {
+      const match = output.url.match(/\/v1\/screenshots\/([0-9a-f-]{36})$/i);
+      if (match && uuidPattern.test(match[1])) {
+        return match[1];
+      }
+    }
+    return '';
+  }
+
+  function paintScreenshot(container, entry) {
+    clearNode(container);
+    if (entry.status === 'loaded') {
+      container.append(h('img', {
+        class: 'screenshot-image',
+        src: entry.dataUrl,
+        alt: 'Captura de pantalla del dispositivo',
+        'data-screenshot-image': entry.screenshotId,
+      }));
+      container.append(h('p', { class: 'muted screenshot-caption' }, 'Captura PNG reportada por el agente.'));
+    } else if (entry.status === 'error') {
+      container.append(h('p', { class: 'error', role: 'alert' }, `No se pudo cargar la captura: ${entry.error}`));
+    } else {
+      container.append(h('p', { class: 'muted' }, 'Cargando captura…'));
+    }
+  }
+
+  function renderScreenshot(container, screenshotId) {
+    const existing = state.screenshots.get(screenshotId);
+    if (existing) {
+      paintScreenshot(container, existing);
+      return;
+    }
+    const entry = { screenshotId, status: 'loading', dataUrl: '', error: '' };
+    state.screenshots.set(screenshotId, entry);
+    paintScreenshot(container, entry);
+    fetchBinary(`/v1/screenshots/${encodeURIComponent(screenshotId)}`)
+      .then((blob) => blobToDataUrl(blob))
+      .then((dataUrl) => {
+        entry.status = 'loaded';
+        entry.dataUrl = dataUrl;
+        if (container.isConnected) {
+          paintScreenshot(container, entry);
+        }
+      })
+      .catch((err) => {
+        entry.status = 'error';
+        entry.error = friendlyError(err);
+        if (container.isConnected) {
+          paintScreenshot(container, entry);
+        }
+      });
+  }
+
   function hasPerm(perm) {
     return Boolean(
       state.me
@@ -405,6 +511,7 @@
     state.currentDeviceId = null;
     state.commands = [];
     state.audit.clear();
+    state.screenshots.clear();
     state.mfaToken = '';
     state.commandSubmitting = false;
     stopPolling();
@@ -1488,10 +1595,12 @@
         if (details.length > 0) {
           block.append(h('div', { class: 'muted' }, details.join(' · ')));
         }
+        let parsedOutput = null;
         if (result.outputText) {
           let output = result.outputText;
           try {
-            output = JSON.stringify(JSON.parse(output), null, 2);
+            parsedOutput = JSON.parse(output);
+            output = JSON.stringify(parsedOutput, null, 2);
           } catch (_) {
             // Keep plain-text output as reported by the agent.
           }
@@ -1499,6 +1608,12 @@
             h('div', { class: 'output-text' }, h('strong', {}, 'Salida:')),
             h('pre', {}, truncateText(output, 4000)),
           );
+        }
+        const screenshotId = result.status === 'SUCCEEDED' ? extractScreenshotId(parsedOutput) : '';
+        if (screenshotId) {
+          const shotContainer = h('div', { class: 'screenshot-block', 'data-screenshot-for': screenshotId });
+          block.append(shotContainer);
+          renderScreenshot(shotContainer, screenshotId);
         }
         if (result.errorText) {
           block.append(

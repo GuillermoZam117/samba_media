@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -126,7 +128,54 @@ func (a *Agent) processPendingCommand(ctx context.Context, state *State, cmd Pen
 	a.logger.Info("executing command", "command_id", cmd.CommandID, "type", cmd.Type)
 
 	result := a.executor.Execute(ctx, cmd)
+	if cmd.Type == commands.TypeScreenshot && result.Status == "SUCCEEDED" {
+		result = a.uploadScreenshot(ctx, state, cmd.CommandID, result)
+	}
 	a.finishCommand(ctx, state, cmd.CommandID, hash, result)
+}
+
+// uploadScreenshot uploads the PNG capture produced by the executor and
+// enriches the result metadata with the server-side reference. A failed upload
+// turns the command into a clear terminal FAILED result.
+func (a *Agent) uploadScreenshot(ctx context.Context, state *State, commandID string, result CommandResult) CommandResult {
+	var meta screenshotMetadata
+	if err := json.Unmarshal([]byte(result.OutputText), &meta); err != nil {
+		return screenshotFailure(a.now(), result, "screenshot upload failed: invalid local capture metadata")
+	}
+	if strings.TrimSpace(meta.Path) == "" {
+		return screenshotFailure(a.now(), result, "screenshot upload failed: local capture path is missing")
+	}
+	uploaded, err := a.client.UploadScreenshot(ctx, state.Token, commandID, meta.Path)
+	if err != nil {
+		a.journal("screenshot_upload_error", map[string]any{"commandId": commandID, "error": err.Error()})
+		return screenshotFailure(a.now(), result, "screenshot upload failed: "+err.Error())
+	}
+	meta.ScreenshotID = uploaded.ScreenshotID
+	meta.URL = uploaded.URL
+	if uploaded.Bytes > 0 {
+		meta.Bytes = uploaded.Bytes
+	}
+	if uploaded.SHA256 != "" {
+		meta.SHA256 = uploaded.SHA256
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		return screenshotFailure(a.now(), result, "screenshot upload failed: encode result metadata")
+	}
+	result.OutputText = string(raw)
+	a.journal("screenshot_uploaded", map[string]any{
+		"commandId": commandID, "screenshotId": uploaded.ScreenshotID, "bytes": meta.Bytes,
+	})
+	return result
+}
+
+func screenshotFailure(now time.Time, result CommandResult, message string) CommandResult {
+	finished := now.UTC()
+	result.Status = "FAILED"
+	result.ErrorText = truncateText(message, 2000)
+	result.ExitCode = nil
+	result.FinishedAt = &finished
+	return result
 }
 
 func (a *Agent) finishCommand(ctx context.Context, state *State, commandID, hash string, result CommandResult) {

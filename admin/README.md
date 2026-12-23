@@ -25,14 +25,19 @@ son tres assets estáticos (`index.html`, `app.js`, `styles.css`) en vanilla JS.
 - [x] Detalle de dispositivo con heartbeat, versiones, bootId, capabilities y comandos recientes.
 - [x] Consola de comandos `screenshot`/`reboot` con `idempotencyKey` UUID generada por el cliente,
       TTL 1–3600 s y parámetros de reboot validados; cancelación y visualización de resultados.
+- [x] Visualización de la captura en el detalle del dispositivo: extrae `screenshotId` del
+      `outputText` del resultado y descarga la imagen autenticada con `fetchBinary`
+      (`Authorization: Bearer`, refresh/retry ante `401`), convirtiéndola a data URL mediante
+      `FileReader` (compatible con CSP `img-src 'self' data:`, sin `blob:`); cache en memoria
+      `state.screenshots` limpiada en `clearSession`.
 - [x] Auditoría por comando (`GET /v1/commands/{id}/audit`) desplegable por comando.
 - [x] Polling moderado (15 s) solo con la página visible; actualización manual disponible.
 - [x] Estados vacíos/errores en español, `aria-live`, `role="alert"`, foco gestionado y
       etiquetas asociadas a todos los campos.
 - [x] CSP restrictiva y headers de seguridad; DOM construido sin `innerHTML` dinámico.
-- [ ] Captura exitosa real en Windows/Linux y visualización de la imagen (S1 muestra metadata
-      JSON en el resultado; almacenamiento/entrega de media pendiente).
-- [ ] UAT piloto 1–2 equipos con firma PO/cliente.
+- [ ] Captura real en Windows/Linux y UAT piloto 1–2 equipos con firma PO/cliente (la captura
+      real Linux X11 está cubierta localmente por `scripts/e2e-s1.sh` + Xvfb y el render por
+      `scripts/ui-smoke.cjs`; Windows Session 1 sigue pendiente, `S1-DEBT-01`).
 
 ## Rutas y montaje
 
@@ -85,18 +90,20 @@ Cobertura de pruebas actual:
 - `admin/embed_test.go`: assets embebidos, `Content-Type`, CSP, `nosniff`, `404` y `405`/`HEAD`.
 - `internal/httpapi/admin_test.go`: redirect `/admin` → `/admin/`, assets con CSP/`no-store` y
   `404` en rutas desconocidas.
-- `scripts/e2e-s1.sh`: `PASS=61 FAIL=0` (incluye redirect, assets, content-type, CSP y
-  marcadores de contenido, además del flujo real de agente y comandos).
-- `scripts/ui-smoke.cjs`: `PASS=35 FAIL=0` con Chromium headless (login/errores/MFA,
+- `scripts/e2e-s1.sh`: `PASS=78 FAIL=0` (incluye redirect, assets, content-type, CSP y
+  marcadores de contenido, flujo real de agente y comandos, captura real Xvfb+ffmpeg, subida
+  y descarga autenticada de la captura con verificación SHA-256/PNG).
+- `scripts/ui-smoke.cjs`: `PASS=38 FAIL=0` con Chromium headless (login/errores/MFA,
   filtros/búsqueda/paginación, detalle, envío de comando, auditoría, cancelación, recarga,
-  logout y ausencia de errores JS/CSP/red).
-- `internal/httpapi/commands_integration_test.go` y `devices_filter_integration_test.go`:
-  flujo API equivalente con contrato OpenAPI y filtros/paginación.
+  render de captura como data URL PNG, logout y ausencia de errores JS/CSP/red).
+- `internal/httpapi/commands_integration_test.go`, `devices_filter_integration_test.go` y
+  `screenshots_integration_test.go`: flujo API equivalente con contrato OpenAPI,
+  filtros/paginación y subida/descarga/aislamiento de capturas.
 
 ## Limitaciones conocidas (S1)
 
 - No hay consola central/superadmin ni cambio de contexto de cliente en UI (S2).
-- No hay subida/streaming de la imagen capturada ni galería; el resultado muestra metadata.
+- La captura se muestra en el detalle del dispositivo; no hay galería ni streaming de vídeo.
 - Polling por intervalo (sin WebSocket/push).
 - El piloto real con 1–2 equipos Windows/Linux y su UAT firmada están pendientes; el gate S1
   no se aprueba con esta implementación sola.

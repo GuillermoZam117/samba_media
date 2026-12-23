@@ -371,6 +371,105 @@ func uniqueDeviceNameTx(ctx context.Context, tx pgx.Tx, base string) (string, er
 	return fmt.Sprintf("%s-%s", base, uuid.NewString()[:8]), nil
 }
 
+// DeviceTokenRotation is the one-time result of rotating a device token.
+type DeviceTokenRotation struct {
+	DeviceID  uuid.UUID  `json:"deviceId"`
+	TokenID   uuid.UUID  `json:"tokenId"`
+	Token     string     `json:"token"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+// RotateDeviceToken revokes every active token for a device and inserts a new
+// hashed token. The plaintext token is returned only once.
+func (s *Store) RotateDeviceToken(ctx context.Context, tc tenant.Context, deviceID uuid.UUID, ttl *time.Duration) (*DeviceTokenRotation, error) {
+	token, err := randomToken(32)
+	if err != nil {
+		return nil, fmt.Errorf("generate device token: %w", err)
+	}
+	var out DeviceTokenRotation
+	err = s.WithTenantTx(ctx, tc, func(tx pgx.Tx) error {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM devices WHERE id = $1)`, deviceID).Scan(&exists); err != nil {
+			return fmt.Errorf("lookup device for token rotation: %w", err)
+		}
+		if !exists {
+			return ErrNotFound
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE device_tokens SET revoked_at = now()
+			WHERE device_id = $1 AND revoked_at IS NULL`, deviceID); err != nil {
+			return fmt.Errorf("revoke device tokens: %w", err)
+		}
+		var expiresAt any
+		var expiresPtr *time.Time
+		if ttl != nil && *ttl > 0 {
+			t := time.Now().UTC().Add(*ttl)
+			expiresAt = t
+			expiresPtr = &t
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO device_tokens (device_id, client_id, token_hash, expires_at)
+			VALUES ($1, $2, $3, $4)
+			RETURNING id, created_at`, deviceID, tc.ClientID, hashToken(token), expiresAt).
+			Scan(&out.TokenID, &out.CreatedAt); err != nil {
+			return fmt.Errorf("insert rotated device token: %w", err)
+		}
+		out.DeviceID = deviceID
+		out.Token = token
+		out.ExpiresAt = expiresPtr
+		return insertAuditTx(ctx, tx, tc, AuditEvent{
+			ActorType:  "user",
+			ActorID:    tc.UserID.String(),
+			Action:     "device.token.rotate",
+			EntityType: "device",
+			EntityID:   deviceID.String(),
+			Payload: map[string]any{
+				"tokenId": out.TokenID.String(),
+				"expires": expiresPtr != nil,
+			},
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RevokeDeviceTokens revokes every active token for a device within the active
+// tenant and returns how many tokens were revoked.
+func (s *Store) RevokeDeviceTokens(ctx context.Context, tc tenant.Context, deviceID uuid.UUID) (int, error) {
+	revoked := 0
+	err := s.WithTenantTx(ctx, tc, func(tx pgx.Tx) error {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM devices WHERE id = $1)`, deviceID).Scan(&exists); err != nil {
+			return fmt.Errorf("lookup device for token revoke: %w", err)
+		}
+		if !exists {
+			return ErrNotFound
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE device_tokens SET revoked_at = now()
+			WHERE device_id = $1 AND revoked_at IS NULL`, deviceID)
+		if err != nil {
+			return fmt.Errorf("revoke device tokens: %w", err)
+		}
+		revoked = int(tag.RowsAffected())
+		return insertAuditTx(ctx, tx, tc, AuditEvent{
+			ActorType:  "user",
+			ActorID:    tc.UserID.String(),
+			Action:     "device.token.revoke",
+			EntityType: "device",
+			EntityID:   deviceID.String(),
+			Payload:    map[string]any{"revokedCount": revoked},
+		})
+	})
+	if err != nil {
+		return 0, err
+	}
+	return revoked, nil
+}
+
 // AuthenticateDeviceToken validates a device bearer token.
 func (s *Store) AuthenticateDeviceToken(ctx context.Context, rawToken string) (*DeviceAuth, error) {
 	var deviceID, clientID, tokenID uuid.UUID
