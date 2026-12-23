@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"net/url"
@@ -85,6 +86,75 @@ func LoadConfig(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// ParseEnvFile reads KEY=VALUE entries from path. Blank lines and lines
+// starting with '#' are ignored, and single/double quotes around values are
+// stripped. It is used by service installations that cannot rely on an
+// inherited process environment (Windows Service).
+func ParseEnvFile(path string) (map[string]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("config: open env file: %w", err)
+	}
+	defer f.Close()
+	values := map[string]string{}
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	lineNo := 0
+	for scanner.Scan() {
+		lineNo++
+		line := strings.TrimSpace(strings.TrimPrefix(scanner.Text(), "\ufeff"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, raw, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("config: %s:%d: expected KEY=VALUE", path, lineNo)
+		}
+		key = strings.TrimSpace(key)
+		if key == "" {
+			return nil, fmt.Errorf("config: %s:%d: empty key", path, lineNo)
+		}
+		for _, r := range key {
+			if !(r == '_' || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')) {
+				return nil, fmt.Errorf("config: %s:%d: invalid key %q", path, lineNo, key)
+			}
+		}
+		value := strings.TrimSpace(raw)
+		if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+			value = value[1 : len(value)-1]
+		}
+		values[key] = value
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("config: read env file: %w", err)
+	}
+	return values, nil
+}
+
+// LoadConfigWithFile loads configuration from an optional KEY=VALUE env file.
+// Process environment values take precedence over file values; flags can still
+// override the result. An empty path behaves like LoadConfig.
+func LoadConfigWithFile(path string, lookup func(string) (string, bool)) (Config, error) {
+	if strings.TrimSpace(path) == "" {
+		return LoadConfig(lookup)
+	}
+	fileValues, err := ParseEnvFile(path)
+	if err != nil {
+		return Config{}, err
+	}
+	if lookup == nil {
+		lookup = os.LookupEnv
+	}
+	merged := func(key string) (string, bool) {
+		if v, ok := lookup(key); ok && strings.TrimSpace(v) != "" {
+			return v, true
+		}
+		v, ok := fileValues[key]
+		return v, ok
+	}
+	return LoadConfig(merged)
 }
 
 // Validate checks required fields and value ranges.
