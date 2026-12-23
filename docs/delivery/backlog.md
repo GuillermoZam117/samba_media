@@ -1,6 +1,6 @@
 # Backlog priorizado y refinado — Samba Media
 
-- **Última actualización:** 2026-12-22 (cierre S0, avance local S1 sin aprobar gate)
+- **Última actualización:** 2026-12-23 (cierre S0, avance local S1 sin aprobar gate)
 - **Fuente de verdad:** `docs/delivery/backlog/sprint-*.yaml` + este documento + historias en `docs/delivery/user-stories/`.
 - **Estado del backlog:** completo (9 sprints, 36 historias, 10 épicas) — **S0 cerrado con gate APROBADO; S1 en curso**.
 - **Priorización:** todo el alcance MVP está priorizado `P0`; el orden de ejecución lo fijan los sprints y las dependencias. Cualquier trabajo nuevo entra por refinamiento con PO.
@@ -133,8 +133,8 @@
 - **S1 (en curso):** 5 historias `En progreso` (US-005..US-009), 0 `Done`; gate **EN CURSO — NO APROBADO** (ver [sprint-01-gate.md](sprints/sprint-01-gate.md)).
 - **S2–S8:** planificados, **no iniciados**; bloqueados hasta aprobar el gate S1. Sus gates conservan la auditoría histórica 2026-12-20 (RECHAZADO por ausencia de implementación).
 - **Gates aprobados:** 1 de 9 (S0). **S1:** en curso/no aprobado; **S2–S8:** no iniciados/rechazados en auditoría histórica.
-- **Pruebas S1 ejecutadas (local, 2026-12-22):** `gofmt`/`go vet` OK; OpenAPI 32 paths/57 schemas sin cambios incompatibles; unit `16` paquetes `ok`; integration/contract contra PostgreSQL real `16` paquetes `ok`; smoke `28/28`; E2E S0 `12/12`; E2E S1 `61/61`; UI smoke `35/35`; builds Linux/Windows del agente OK. Evidencia en [evidence/sprint-01/RESULTS.md](evidence/sprint-01/RESULTS.md); detalle y pendientes en [qa/sprint-01/README.md](qa/sprint-01/README.md).
+- **Pruebas S1 ejecutadas (local, 2026-12-23, commits `2722e8e` + `2ce3d83`):** `gofmt`/`go vet` OK; OpenAPI 35 paths/60 schemas sin cambios incompatibles; unit `17` paquetes `ok`; integration/contract contra PostgreSQL real `17` paquetes `ok`; smoke `28/28`; E2E S0 `12/12`; E2E S1 `78/78` (incluye captura X11 real Xvfb+ffmpeg y subida/descarga PNG); UI smoke `38/38` (incluye render de captura); builds Linux/Windows del agente OK; `systemd-analyze verify` y sintaxis de scripts Linux/Windows OK; `govulncheck` sin vulnerabilidades; cobertura 38.5% global / 77.6% en código nuevo/modificado no generado. Evidencia en [evidence/sprint-01/RESULTS.md](evidence/sprint-01/RESULTS.md); detalle y pendientes en [qa/sprint-01/README.md](qa/sprint-01/README.md).
 - **UAT:** S0 8/8 aprobada y firmada por el sponsor ([uat/sprint-00.md](uat/sprint-00.md)); S1 0/10 ejecutados en piloto, **NO EJECUTADA / SIN FIRMA** ([uat/sprint-01.md](uat/sprint-01.md)).
-- **Pendientes bloqueantes S1:** P1 técnicos `S1-DEBT-01..04` (Windows Session 1, servicio instalado/SQLite diferida, captura/reboot reales VM y subida de imagen, UAT piloto firmada), code review/aprobaciones y staging.
+- **Pendientes bloqueantes S1:** P1 técnicos `S1-DEBT-01..04` (Windows Session 1, servicio instalado/operado en VM con SQLite diferida, reboot real en VM y Wayland real, UAT piloto firmada), cobertura ≥80% (`S1-DEBT-06`), code review/aprobaciones y staging. `S1-DEBT-05` (rotación/revocación de token) resuelto localmente en `2722e8e`; captura X11 real/subida/descarga/render cubiertos localmente en `2722e8e` (`S1-DEBT-03` parcial).
 - **Waivers:** ninguno; no proceden para ítems críticos.
 - **Nota histórica:** [AUDIT_REPORT.md](AUDIT_REPORT.md) refleja la auditoría del 2026-12-20; el estado vigente está en cada checklist de gate y en este resumen.

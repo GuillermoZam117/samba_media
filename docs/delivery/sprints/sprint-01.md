@@ -13,7 +13,7 @@
 - **Comprometido:** 32 SP
 - **Buffer:** 0 SP
 - **Dependencias:** S0 (gate APROBADO 2026-12-22)
-- **Estado:** En curso — US-005..US-009 en progreso con implementación y pruebas automatizadas locales; ninguna historia `Done`.
+- **Estado:** En curso — US-005..US-009 en progreso con implementación y pruebas automatizadas locales; ninguna historia `Done`. Última actualización: 2026-12-23 (commits `2722e8e` capturas/tokens y `2ce3d83` servicio/empaquetado/calidad).
 - **Artefactos:** [Backlog](../backlog.md) · [Backlog YAML](../backlog/sprint-01.yaml) · [Set de pruebas](../qa/sprint-01/README.md) · [UAT](../uat/sprint-01.md) · [Gate](sprint-01-gate.md) · [Evidencia](../evidence/sprint-01/RESULTS.md)
 
 ## 2. Objetivo
@@ -64,7 +64,7 @@ Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Wind
 
 - Enfoque: Unit de firma/idempotencia y backoff; integration de enrolamiento, outbox, estados y aislamiento; e2e de enrolar→heartbeat→comando→auditoría; smoke de agente/API/consola.
 - Plan detallado y estado de ejecución: [qa/sprint-01/README.md](../qa/sprint-01/README.md).
-- Estado actual (2026-12-22): **parcial** — automatización local en verde (`16` paquetes unit `ok`, `16` paquetes integration/contract `ok`, OpenAPI 32 paths/57 schemas, smoke `28/28`, E2E S0 `12/12`, E2E S1 `61/61`, UI smoke `35/35`, builds Linux/Windows); faltan pruebas reales en VM Windows/Linux (Session 1, X11/Wayland real, reboot), servicio instalado y UAT de piloto.
+- Estado actual (2026-12-23, commits `2722e8e` + `2ce3d83`): **parcial** — automatización local en verde (`17` paquetes unit `ok`, `17` paquetes integration/contract `ok`, OpenAPI 35 paths/60 schemas, smoke `28/28`, E2E S0 `12/12`, E2E S1 `78/78` con captura X11 real Xvfb+ffmpeg, UI smoke `38/38`, builds Linux/Windows, `systemd-analyze verify`, govulncheck sin vulnerabilidades, cobertura 38.5% global / 77.6% en código nuevo/modificado); faltan pruebas reales en VM Windows/Linux (Session 1, captura Windows, Wayland real, reboot real), servicio instalado/en operación y UAT de piloto.
 - Evidencia: [`evidence/sprint-01/RESULTS.md`](../evidence/sprint-01/RESULTS.md).
 - Casos smoke: 5 (3 PASS local, 2 pendientes de VM/UAT)
 - Casos unit: 5 (5 PASS)
@@ -80,7 +80,7 @@ Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Wind
 ## 10. Estado DoR / DoD
 
 - **DoR:** contenido documentado y datos locales dev disponibles (`make bootstrap` + seed); firmas PO + Tech Lead pendientes de registro y entorno staging/piloto pendiente. El bloqueo de secuencia de S0 quedó resuelto.
-- **DoD:** **no cumplida** en ninguna historia. Implementación local y pruebas automatizadas parciales en verde; faltan AC completos (broker Windows Session 1, servicio instalado, captura/reboot reales en VM), code review, staging, UAT y firmas.
+- **DoD:** **no cumplida** en ninguna historia. Implementación local y pruebas automatizadas parciales en verde (incluye captura X11 real local, subida/descarga/visualización de screenshot, rotación/revocación de token y empaquetado de servicio verificado localmente); faltan AC completos (broker Windows Session 1, servicio instalado/operado en VM, reboot real en VM, Wayland real), cobertura ≥80%, code review, staging, UAT y firmas.
 - Ninguna historia está `Done`; el gate S1 no se solicita hasta completar el alcance y UAT.
 
 ## 11. Criterios de salida y gate
@@ -89,4 +89,4 @@ Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Wind
 - Smoke, unit, integration y e2e 100% verdes con evidencia reproducible (commit, entorno, comando, conteos); cobertura de código nuevo/modificado ≥80% o umbral acordado.
 - DoD cumplida por historia; UAT ejecutada y firmada por PO/cliente; sin P0/P1 abiertos.
 - Checklist completo: [sprint-01-gate.md](sprint-01-gate.md).
-- Resultado actual del gate: **EN CURSO — NO APROBADO** (auditoría previa 2026-12-20 rechazada por ausencia de implementación y S0 pendiente; estado actualizado el 2026-12-22). Si se evaluara hoy el cierre, sería **RECHAZADO** por P1 abiertos, UAT sin ejecutar/firmar y aprobaciones pendientes.
+- Resultado actual del gate: **EN CURSO — NO APROBADO** (auditoría previa 2026-12-20 rechazada por ausencia de implementación y S0 pendiente; estado actualizado el 2026-12-23). Si se evaluara hoy el cierre, sería **RECHAZADO** por P1 abiertos, UAT sin ejecutar/firmar y aprobaciones pendientes.

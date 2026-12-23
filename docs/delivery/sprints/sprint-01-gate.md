@@ -3,39 +3,39 @@
 - **Sprint:** `S1` — Enrolamiento, agente mínimo y comandos firmados
 - **Objetivo del sprint:** Enrolar dispositivos con código one-time, ejecutar un agente Go mínimo en Windows/Linux y operar comandos firmados screenshot/reboot con auditoría.
 - **Fechas planificadas:** Semanas 2–3 (10 días hábiles)
-- **Commit/rama de código verificado:** `eb57a079581499c516bcb3071216e2401b39d2b3` / `main` (la documentación de S1 es posterior)
-- **Entorno de validación:** local dev — Linux, Go 1.27.5 (repo fija `go 1.26.0`), PostgreSQL 16 en `127.0.0.1:55432`, API local `127.0.0.1:18081`/`18082`/`18083`, Chrome 158 + Playwright para UI smoke. Staging y equipos piloto Windows/Linux: **pendientes**.
+- **Commit/rama de código verificado:** `2ce3d83` (con `2722e8e`) / `main` (la documentación de S1 es posterior)
+- **Entorno de validación:** local dev — Linux, Go 1.27.5 (repo fija `go 1.26.0`), PostgreSQL 16 en `127.0.0.1:55432`, API local `127.0.0.1:18081`/`18082`, Xvfb `:90` + ffmpeg para captura X11 real, Chrome 158 + Playwright para UI smoke. Staging y equipos piloto Windows/Linux: **pendientes**.
 - **Responsable del gate:** Pendiente de asignación y firmas (PO, Tech Lead, QA; Seguridad/Ops si aplica).
-- **Última actualización:** 2026-12-22 — agente IA (OpenCode); no constituye aprobación del gate.
+- **Última actualización:** 2026-12-23 — agente IA (OpenCode); no constituye aprobación del gate.
 - **Estado actual:** **EN CURSO — NO APROBADO** (cierre no solicitado; si se evaluara hoy sería **RECHAZADO** por P1 abiertos, UAT sin ejecutar/firmar y aprobaciones pendientes).
 - **Auditoría histórica:** 2026-12-20 — **RECHAZADO** por ausencia de implementación, pruebas/UAT y gate S0 pendiente. Superada por la aprobación del gate S0 el 2026-12-22 y el avance local de S1 registrado abajo.
 
 > Regla: si falta un ítem obligatorio, hay un P0/P1 abierto, smoke rojo o UAT sin firmar, el resultado de cierre es **RECHAZADO**. No se inicia el siguiente sprint ni se marca una historia `Done` hasta que este checklist esté completo y firmado.
 
-## Estado actual del sprint (2026-12-22)
+## Estado actual del sprint (2026-12-23)
 
 - **Secuencia:** gate S0 **APROBADO** el 2026-12-22; S1 habilitado. S2–S8 no iniciados.
-- **Implementación local:** US-005..US-009 implementadas parcialmente y commiteadas (`bea4ad2`, `f6320e3`, `c9a7898`, `eb57a07`); ver [evidencia S1](../evidence/sprint-01/RESULTS.md) y [QA S1](../qa/sprint-01/README.md).
-- **Automatización local en verde:** `gofmt`/`go vet` OK, OpenAPI (`32` paths / `57` schemas, sin cambios incompatibles), `16` paquetes unit `ok`, `16` paquetes integration/contract `ok` contra PostgreSQL real, smoke `28/28`, E2E S0 `12/12`, E2E S1 `61/61`, UI smoke `35/35`, builds Linux/Windows del agente OK.
+- **Implementación local:** US-005..US-009 implementadas parcialmente y commiteadas (`bea4ad2`, `f6320e3`, `c9a7898`, `eb57a07`, `2722e8e`, `2ce3d83`); ver [evidencia S1](../evidence/sprint-01/RESULTS.md) y [QA S1](../qa/sprint-01/README.md).
+- **Automatización local en verde:** `gofmt`/`go vet` OK, OpenAPI (`35` paths / `60` schemas, sin cambios incompatibles), `17` paquetes unit `ok`, `17` paquetes integration/contract `ok` contra PostgreSQL real, smoke `28/28`, E2E S0 `12/12`, E2E S1 `78/78` (incluye captura X11 real con Xvfb+ffmpeg y subida/descarga PNG), UI smoke `38/38` (incluye render de captura), builds Linux/Windows del agente OK, `systemd-analyze verify` OK, sintaxis Bash/PowerShell OK, `govulncheck` sin vulnerabilidades, cobertura medida `38.5%` global / `77.6%` en código nuevo/modificado no generado.
 - **Pendientes bloqueantes (P1):**
   - `S1-DEBT-01`: broker Windows Session 1 y captura Windows; en Windows `screenshot.supported=false`.
-  - `S1-DEBT-02`: agente como servicio systemd/Windows Service no instalado/probado en VM; SQLite local diferida a JSON/JSONL documentado.
-  - `S1-DEBT-03`: captura real Linux X11/Wayland, reboot real en VM y subida/visualización de imagen en panel pendientes.
+  - `S1-DEBT-02`: empaquetado systemd/polkit/scripts Linux y Windows Service implementados y verificados localmente; faltan instalación y operación real en VMs y SQLite local (diferida a JSON/JSONL documentado).
+  - `S1-DEBT-03`: captura X11 real local, subida/descarga PNG y render en consola implementados (`2722e8e`); faltan reboot real en VM, Wayland real y flujo navegador con captura de agente real.
   - `S1-DEBT-04`: UAT en 1–2 equipos piloto no ejecutada ni firmada (0/10).
-- **Otros pendientes:** rotación/revocación de token de dispositivo (P2), cobertura formal y escaneo de dependencias, code review por alguien distinto del implementador o aprobación explícita del sponsor (`docs/delivery/README.md` §7), staging/rollback y firmas PO/Tech Lead/QA.
+- **Otros pendientes:** cobertura de código nuevo/modificado ≥80% no alcanzada (`77.6%`, `S1-DEBT-06`), code review por alguien distinto del implementador o aprobación explícita del sponsor (`docs/delivery/README.md` §7), staging/rollback y firmas PO/Tech Lead/QA. `S1-DEBT-05` (rotación/revocación de token) resuelto localmente en `2722e8e`.
 - **Historias `Done`:** 0. Ninguna historia se marca `Done` antes de aprobar este gate.
 
 ## A. Artefactos del sprint
 
 | # | Artefacto | Enlace/evidencia | Responsable | Fecha | OK |
 |---|---|---|---|---|---|
-| 1 | Backlog priorizado y refinado | [backlog.md](../backlog.md) · [sprint-01.yaml](../backlog/sprint-01.yaml) — US-005..US-009 en progreso; aprobación PO pendiente | PO | 2026-12-22 (actualización) | [ ] |
-| 2 | Sprint plan (objetivo, alcance, capacidad, riesgos, plan de pruebas) | [sprint-01.md](sprint-01.md) — actualizado con estado parcial; aprobación PO + Tech Lead pendiente | PO + Tech Lead | 2026-12-22 (actualización) | [ ] |
+| 1 | Backlog priorizado y refinado | [backlog.md](../backlog.md) · [sprint-01.yaml](../backlog/sprint-01.yaml) — US-005..US-009 en progreso; aprobación PO pendiente | PO | 2026-12-23 (actualización) | [ ] |
+| 2 | Sprint plan (objetivo, alcance, capacidad, riesgos, plan de pruebas) | [sprint-01.md](sprint-01.md) — actualizado con estado parcial y evidencia al 2026-12-23; aprobación PO + Tech Lead pendiente | PO + Tech Lead | 2026-12-23 (actualización) | [ ] |
 | 3 | User stories con criterios de aceptación | [US-005](../user-stories/US-005.md), [US-006](../user-stories/US-006.md), [US-007](../user-stories/US-007.md), [US-008](../user-stories/US-008.md), [US-009](../user-stories/US-009.md); aprobación/firmas pendientes | PO | Pendiente | [ ] |
-| 4 | Tasks por user story | Tasks con responsable/estimación/estado y tareas de prueba actualizadas como en progreso/parcial en cada US | Tech Lead | 2026-12-22 (actualización) | [ ] |
+| 4 | Tasks por user story | Tasks con responsable/estimación/estado y tareas de prueba actualizadas como en progreso/parcial en cada US (2026-12-23) | Tech Lead | 2026-12-23 (actualización) | [ ] |
 | 5 | DoR por historia | Checklists DoR en cada US; contenido documentado, firmas PO + Tech Lead pendientes | Tech Lead | Pendiente | [ ] |
 | 6 | DoD por historia | Checklists DoD en cada US; parcialmente cumplidas a nivel local, no completas | Tech Lead + QA | Pendiente | [ ] |
-| 7 | Plan de pruebas (smoke/unit/integration/e2e) | [qa/sprint-01/README.md](../qa/sprint-01/README.md) — plan ejecutado parcialmente con evidencia local; QA sign-off pendiente | QA | 2026-12-22 (actualización) | [ ] |
+| 7 | Plan de pruebas (smoke/unit/integration/e2e) | [qa/sprint-01/README.md](../qa/sprint-01/README.md) — plan ejecutado parcialmente con evidencia local, cobertura y govulncheck; QA sign-off pendiente | QA | 2026-12-23 (actualización) | [ ] |
 | 8 | Lista de UAT | [uat/sprint-01.md](../uat/sprint-01.md) — 0/10 ejecutados en piloto, sin firma | PO | Pendiente | [ ] |
 
 ## B. DoR (antes de desarrollo)
@@ -57,38 +57,38 @@
 
 - [ ] Todas las tasks comprometidas están completas o renegociadas con el PO (parcial: implementación local US-005..US-009; pendientes P1 en US-006/US-008 y piloto/US-009).
 - [ ] Code review aprobado por alguien distinto de quien implementó (no hay PR ni revisor independiente; opción de equipo unipersonal: aprobación explícita del sponsor, aún pendiente).
-- [x] Sin `TODO` crítico oculto ni deuda sin seguimiento: deuda registrada como S1-DEBT-01..06 en [QA S1](../qa/sprint-01/README.md) §5; los P1 bloquean el cierre.
-- [x] Contratos/OpenAPI/esquema/migraciones actualizados en el mismo cambio de código: `openapi/v1.yaml` (32 paths/57 schemas), `pkg/openapiclient/client.gen.go`, `db/migrations/0004_commands.sql`, `internal/commands/` y tests en `bea4ad2`.
+- [x] Sin `TODO` crítico oculto ni deuda sin seguimiento: deuda registrada como S1-DEBT-01..06 en [QA S1](../qa/sprint-01/README.md) §5 (S1-DEBT-05 resuelto localmente; S1-DEBT-02/03/06 parciales con evidencia local); los P1 bloquean el cierre.
+- [x] Contratos/OpenAPI/esquema/migraciones actualizados en el mismo cambio de código: `openapi/v1.yaml` (35 paths/60 schemas), `pkg/openapiclient/client.gen.go`, `db/migrations/0004_commands.sql` y `0005_screenshots.sql`, `db/schema.postgres.sql`, `docs/V1_COMMAND_CATALOG_AND_ENROLLMENT.md`, `internal/commands/`, handlers/store y tests en `bea4ad2` y `2722e8e`.
 - [x] Feature flag y plan de rollback definidos cuando aplica (documentado por historia; no probado en staging).
 
 ## D. DoD y UAT (por historia)
 
 | Historia | AC demostrados | Code review | Tests | Docs | Rollback | UAT | Estado |
 |---|---|---|---|---|---|---|---|
-| [US-005](../user-stories/US-005.md) | Parcial (falta rotación/revocación de token API) | [ ] | Parcial: unit/integration/smoke/E2E local verdes; UAT no | [x] | [x] documentado | [ ] | En progreso — no Done |
-| [US-006](../user-stories/US-006.md) | Parcial (servicio instalado/SQLite/VM pendientes) | [ ] | Parcial: unit/integration/E2E local; VM/servicio no | [x] | [x] documentado | [ ] | En progreso — no Done |
-| [US-007](../user-stories/US-007.md) | Parcial (ciclo local y concurrencia verdes; screenshot real pendiente) | [ ] | Parcial: unit/integration/E2E local; UAT no | [x] | [x] documentado | [ ] | En progreso — no Done |
-| [US-008](../user-stories/US-008.md) | Parcial (Linux/headless/reboot con stubs; Windows Session 1 y VM real pendientes) | [ ] | Parcial: unit/integration local; smoke/E2E VM no ejecutado | [x] | [x] documentado | [ ] | En progreso — no Done |
-| [US-009](../user-stories/US-009.md) | Parcial (API/UI/sweeper local; piloto 1–2 equipos pendiente) | [ ] | Parcial: unit/integration/UI smoke/E2E local; piloto no | [x] | [x] documentado | [ ] | En progreso — no Done |
+| [US-005](../user-stories/US-005.md) | Parcial (rotación/revocación implementada y verificada; falta UAT/code review) | [ ] | Parcial: unit/integration/smoke/E2E local verdes; UAT no | [x] | [x] documentado | [ ] | En progreso — no Done |
+| [US-006](../user-stories/US-006.md) | Parcial (empaquetado y env-file implementados; servicio en VM/SQLite pendientes) | [ ] | Parcial: unit/integration/E2E local y verificación systemd/PowerShell; VM/servicio no | [x] | [x] documentado | [ ] | En progreso — no Done |
+| [US-007](../user-stories/US-007.md) | Parcial (ciclo local, concurrencia y captura X11 real local verdes; Windows/VM y UAT pendientes) | [ ] | Parcial: unit/integration/E2E local; UAT no | [x] | [x] documentado | [ ] | En progreso — no Done |
+| [US-008](../user-stories/US-008.md) | Parcial (Linux/X11 real local, subida/descarga, reboot con stubs; Windows Session 1, Wayland y reboot VM pendientes) | [ ] | Parcial: unit/integration/e2e local; smoke/E2E VM no ejecutado | [x] | [x] documentado | [ ] | En progreso — no Done |
+| [US-009](../user-stories/US-009.md) | Parcial (API/UI/sweeper y render de captura local; piloto 1–2 equipos pendiente) | [ ] | Parcial: unit/integration/UI smoke/E2E local; piloto no | [x] | [x] documentado | [ ] | En progreso — no Done |
 
 - [x] Ninguna historia se marcó `Done` antes de este gate (todas en `En progreso`).
 - [ ] Sin P0/P1 abiertos: hay P1 abiertos (`S1-DEBT-01..04`) que bloquean el cierre.
-- [ ] P2 con triage y aceptación explícita: P2 registrado (`S1-DEBT-05`, `S1-DEBT-06`); aceptación PO pendiente.
+- [ ] P2 con triage y aceptación explícita: `S1-DEBT-05` resuelto localmente; `S1-DEBT-06` parcial (cobertura 77.6% < 80%, govulncheck verde); aceptación PO pendiente.
 
 ## E. Set de pruebas
 
 | Set | Comando/enlace | Commit | Entorno | Resultado | Conteo | Evidencia |
 |---|---|---|---|---|---|---|
-| Smoke | `./scripts/smoke.sh`; `./scripts/e2e-s1.sh`; `scripts/ui-smoke.cjs` | `eb57a07` | local dev + PostgreSQL 16 | PASS local / PARCIAL entorno objetivo | `28/28` smoke; `61/61` E2E S1; `35/35` UI; faltan VM/servicio | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
-| Unit | `go test -count=1 ./...` | `eb57a07` | local Linux | PASS | `16` paquetes `ok`, `3` sin tests; cobertura no medida | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
-| Integration | `go test -tags=integration -p 1 -count=1 ./...` | `eb57a07` | PostgreSQL 16 real `127.0.0.1:55432` | PASS | `16` paquetes `ok`, `3` sin tests (incluye contract) | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
-| E2E | `./scripts/e2e-s0.sh`; `./scripts/e2e-s1.sh`; `scripts/ui-smoke.cjs` | `eb57a07` | local + API/agente local + Chrome headless | PARCIAL | S0 `12/12`; S1 `61/61` (resultado `FAILED` headless limpio); UI `35/35`; faltan reboot VM y captura real Windows/Linux | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
+| Smoke | `./scripts/smoke.sh`; `./scripts/e2e-s1.sh`; `scripts/ui-smoke.cjs` | `2ce3d83` | local dev + PostgreSQL 16 | PASS local / PARCIAL entorno objetivo | `28/28` smoke; `78/78` E2E S1; `38/38` UI; faltan VM/servicio | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
+| Unit | `go test -count=1 ./...` | `2ce3d83` | local Linux | PASS | `17` paquetes `ok`, `2` sin tests (`cmd/seed`, `pkg/openapiclient`); cobertura `38.5%` global / `77.6%` en código nuevo/modificado | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
+| Integration | `go test -tags=integration -p 1 -count=1 ./...` | `2ce3d83` | PostgreSQL 16 real `127.0.0.1:55432` | PASS | `17` paquetes `ok`, `2` sin tests (incluye contract) | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
+| E2E | `./scripts/e2e-s0.sh`; `./scripts/e2e-s1.sh`; `scripts/ui-smoke.cjs` | `2ce3d83` | local + API/agente local + Xvfb `:90`/ffmpeg + Chrome headless | PARCIAL | S0 `12/12`; S1 `78/78` (headless `FAILED` limpio + captura X11 real `SUCCEEDED` con subida/descarga PNG); UI `38/38` (incluye render de captura); faltan reboot VM, captura Windows Session 1, Wayland real | [RESULTS.md](../evidence/sprint-01/RESULTS.md) |
 
-- [ ] Smoke 100% verde en el entorno objetivo y reproducible: local verde, pero faltan VM Windows/Linux con servicio instalado y captura real.
-- [ ] Unit 100% verde; cobertura de código nuevo/modificado ≥ 80% o umbral acordado: unit verde; `make test-cover` no ejecutado en esta iteración.
+- [ ] Smoke 100% verde en el entorno objetivo y reproducible: local verde, pero faltan VM Windows/Linux con servicio instalado y captura Windows/Session 1/Wayland real.
+- [ ] Unit 100% verde; cobertura de código nuevo/modificado ≥ 80% o umbral acordado: unit verde (`17` paquetes); cobertura medida (`38.5%` global con cliente generado; `77.6%` en archivos nuevos/modificados no generados) — **no alcanza 80%** (`S1-DEBT-06`).
 - [x] Integration 100% verde; sin mocks de DB en rutas críticas (PostgreSQL real, dos tenants, RLS, contract tests).
-- [ ] E2E de flujos críticos verde con evidencia: local parcial en verde; faltan reboot real en VM, captura Windows/Linux real y flujo navegador con resultado terminal de agente real.
-- [x] Fallos intermitentes/defectos registrados y corregidos (ver [QA S1](../qa/sprint-01/README.md) §4: `smoke.sh`, `Location` CRLF, favicon 404 y capability Windows corregidos en `c9a7898`/`eb57a07`).
+- [ ] E2E de flujos críticos verde con evidencia: local parcial en verde (incluye captura X11 real local); faltan reboot real en VM, captura Windows Session 1, Wayland real y flujo navegador con captura de agente real.
+- [x] Fallos intermitentes/defectos registrados y corregidos (ver [QA S1](../qa/sprint-01/README.md) §4: `smoke.sh`, `Location` CRLF, favicon 404, capability Windows y `SupplementaryGroups` systemd corregidos en `c9a7898`/`eb57a07`/`2ce3d83`).
 - [x] Evidencia con commit, entorno, fecha y responsable registrada en [RESULTS.md](../evidence/sprint-01/RESULTS.md).
 
 **Waivers de pruebas:** ninguno. No procede waiver para smoke de entorno objetivo/UAT pendientes.
@@ -108,10 +108,10 @@
 - [x] Authz/tenant/RLS revisados e implementados: tests reales de dos tenants, scope/tenant en comandos/auditoría, `403` vs `404`, `scripts/e2e-s0.sh` y `scripts/e2e-s1.sh`.
 - [x] Validación de entrada y manejo de errores revisados: payload allowlist, TTL/longitudes, errores estructurados y tests unit/integration.
 - [x] Sin secretos en código, logs ni artefactos: verificación local; solo credenciales dev documentadas (`.env.example`), token no se escribe en journal/logs; revisión independiente pendiente.
-- [ ] Dependencias vulnerables revisadas: sin escaneo CVE/`govulncheck` en esta iteración.
-- [ ] Migración y rollback probados: migración `0004` aplicada y probada en integración; rollback real no ejecutado.
+- [x] Dependencias vulnerables revisadas: `make vuln` (`govulncheck ./...`) → `No vulnerabilities found.` (2026-12-23); job `vuln` añadido a CI; revisión independiente pendiente.
+- [ ] Migración y rollback probados: migraciones `0004` y `0005` aplicadas y probadas en integración (`make migrate` → versión 5); rollback real no ejecutado.
 - [ ] Observabilidad/alertas y auditoría verificadas: auditoría de comandos y journal local con tests verdes; métricas/alertas operativas y revisión independiente pendientes.
-- [ ] Runbook/operación actualizado: `agent/README.md` y `admin/README.md` actualizados; instalación como servicio y operación en VM piloto pendientes.
+- [ ] Runbook/operación actualizado: `agent/README.md` y `admin/README.md` actualizados con empaquetado, `--env-file`, captura y limitaciones; instalación como servicio y operación en VM piloto pendientes.
 
 ## H. Documentación y release
 
@@ -152,16 +152,16 @@ No se registran waivers. No proceden para P0/P1, smoke ausente/rojo, seguridad, 
 - [x] **EN CURSO — NO APROBADO** — cierre no solicitado; existen P1 abiertos, UAT sin ejecutar/firmar y aprobaciones pendientes.
 
 **Estado actual:** `EN CURSO — NO APROBADO`
-**Fecha de actualización:** 2026-12-22
+**Fecha de actualización:** 2026-12-23
 **Fecha de cierre del sprint:** — (no cerrado)
 
 **Notas y acciones requeridas para re-auditar/cerrar:**
 
-1. Resolver P1 técnicos: broker Windows Session 1 y captura Windows; instalación del agente como servicio systemd/Windows Service (SQLite local diferida o renegociada con PO); captura real Linux X11/Wayland y reboot real en VM; decisión sobre subida/visualización de screenshot en panel.
-2. Completar alcance US-005 (rotación/revocación de token de dispositivo) y confirmar con PO el tratamiento de deuda diferida.
+1. Resolver P1 técnicos pendientes: broker Windows Session 1 y captura Windows; instalación/operación real del servicio systemd/Windows Service en VMs (empaquetado ya implementado en `2ce3d83`); SQLite local diferida o renegociada con PO; reboot real en VM y Wayland real (captura X11 real, subida/descarga PNG y render en consola ya cubiertos localmente en `2722e8e`).
+2. Completar UAT/code review de US-005: rotación/revocación de token implementada y probada en `2722e8e`; confirmar con PO el tratamiento de deuda diferida (SQLite, Wayland/reboot VM).
 3. Ejecutar UAT de piloto con 1–2 equipos Windows/Linux (`docs/delivery/uat/sprint-01.md`, 10 casos) y obtener firma PO/cliente.
 4. Code review por alguien distinto del implementador o aprobación explícita del sponsor (equipo unipersonal, `docs/delivery/README.md` §7); desplegar en staging y probar migración/rollback.
-5. Ejecutar cobertura formal (`make test-cover`) y escaneo de dependencias si el gate lo exige; registrar evidencia final con commit real.
+5. Cerrar `S1-DEBT-06`: elevar cobertura de código nuevo/modificado al ≥80% o acordar umbral con PO/QA (medida actual `77.6%`); `make vuln`/`govulncheck` ya verde sin vulnerabilidades.
 6. Registrar aprobaciones de PO, Tech Lead y QA (y Seguridad/Ops si aplica) y repetir este checklist completo.
 7. Evidencia específica a vigilar: Windows Session 0/1, Wayland/headless Linux, firma Ed25519 y ausencia de doble ejecución de comandos/reboot.
 
