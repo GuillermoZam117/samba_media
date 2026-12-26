@@ -38,16 +38,19 @@ Solo realiza conexiones HTTP/HTTPS **salientes**; no abre puertos de entrada ni 
   de variables de entorno y flags; unit systemd endurecido, scripts de instalación Linux,
   servicio Windows (`golang.org/x/sys/windows/svc`) con `-install-service`/`-uninstall-service`,
   recuperación automática y Event Log.
-- [ ] Instalación y operación del servicio en VM reales Windows/Linux (scripts, unit y binario
-  verificados localmente; falta ejecución en VM para cerrar `S1-DEBT-02`).
-- [ ] Broker Windows Session 1 para `screenshot` (pendiente; en Windows la capability
-  `screenshot.supported` se reporta `false` hasta implementarlo, `S1-DEBT-01`).
+- [ ] Instalación y operación del servicio en VM reales Windows/Linux: scripts, unit y binario
+  verificados localmente; la ejecución en VM real se trasladó a **US-037 (S8)** por cambio de
+  alcance aprobado (no waiver).
+- [ ] Broker Windows Session 1 para `screenshot`: diferido a **US-037 (S8)**; en Windows la
+  capability `screenshot.supported` se reporta `false` hasta implementarlo.
 - [ ] Persistencia local SQLite con migraciones embebidas: en esta iteración se usa
   `state.json` + `journal.jsonl` + `commands.json` para evitar CGO/dependencias nativas; el
-  contrato de eventos se conserva y puede migrarse en S5 (target-state/self-update).
+  contrato de eventos se conserva y se implementa en US-024 (S5, target-state/self-update).
 
-> **Gate S1:** el agente está implementado y verificado localmente, pero S1 sigue **EN CURSO**
-> y el gate **NO APROBADO**; faltan pruebas reales Windows/Linux, UAT con firma y code review.
+> **Gate S1:** **APROBADO el 2026-12-26** en alcance revisado local/demo (UAT local 10/10
+> firmada por el sponsor, equipo unipersonal §7). La matriz OS real en VMs (Windows Session 1,
+> Wayland, servicio y reboot real) y el piloto de campo se trasladaron a US-037/US-038 (S8,
+> no waiver); ver [`docs/delivery/sprints/sprint-01-scope-change.md`](../docs/delivery/sprints/sprint-01-scope-change.md).
 
 ## Compilar
 
@@ -165,7 +168,8 @@ y escribe logs JSON también al Event Log.
 
 > **Estado honesto:** unidad systemd validada con `systemd-analyze verify`, sintaxis de scripts
 > Bash/PowerShell verificada, cross-compile Windows OK y `go vet` Windows OK; la instalación real
-> y el reinicio en VMs Windows/Linux siguen pendientes para cerrar `S1-DEBT-02`.
+> y el reinicio en VMs Windows/Linux quedan diferidos a US-037 (S8) por cambio de alcance
+> aprobado (no waiver).
 
 ## Pruebas
 

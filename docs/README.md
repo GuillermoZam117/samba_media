@@ -42,7 +42,7 @@ implementación; el estado real de entrega y evidencia está en `docs/delivery/`
 | [delivery/backlog.md](delivery/backlog.md) | Backlog completo por sprint (S0–S8) y épicas. |
 | [delivery/backlog/](delivery/backlog/) | Backlog fuente en YAML (`epics.yaml`, `sprint-00.yaml` … `sprint-08.yaml`). |
 | [delivery/sprints/](delivery/sprints/) | Sprint plans (`sprint-0N.md`) y gates (`sprint-0N-gate.md`). |
-| [delivery/user-stories/](delivery/user-stories/) | User stories US-001 … US-036 con AC, tasks, DoR y DoD. |
+| [delivery/user-stories/](delivery/user-stories/) | User stories US-001 … US-038 con AC, tasks, DoR y DoD. |
 | [delivery/qa/](delivery/qa/) | Planes y evidencia de pruebas por sprint. |
 | [delivery/uat/](delivery/uat/) | Listas de UAT por sprint. |
 | [delivery/evidence/](delivery/evidence/) | Evidencia reproducible de ejecución (logs, comandos, cobertura). |

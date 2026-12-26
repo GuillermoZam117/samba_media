@@ -3,13 +3,15 @@
 - **Sprint:** `S2` — Consolas multi-tenant, auditoría y bootstrap remoto
 - **Objetivo del sprint:** Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grupos y acciones masivas, auditoría/reportes y bootstrapper desatendido con acceso remoto verificado.
 - **Fechas planificadas:** Semanas 4–5 (10 días hábiles)
-- **Commit/rama de cierre:** `N/A` — no existe repositorio git con código de aplicación ni commit/rama verificable
-- **Entorno de validación:** `N/A` — sin staging/piloto
+- **Commit/rama de cierre:** `N/A` — S2 no iniciado; S0/S1 tienen código y gates aprobados, pero no existe implementación del alcance S2
+- **Entorno de validación:** `N/A` — sin staging/piloto de S2
 - **Responsable del gate:** Pendiente de asignación (PO, Tech Lead, QA)
-- **Auditoría documental:** 2026-12-20 — agente de IA (no constituye aprobación del gate)
+- **Auditoría documental:** 2026-12-20 — agente de IA (no constituye aprobación del gate); actualización de secuencia 2026-12-26
 - **Veredicto de auditoría:** **RECHAZADO**
 
 > Regla: si falta un ítem obligatorio, hay un P0/P1 abierto, smoke rojo o UAT sin firmar, el resultado es **RECHAZADO**. No se inicia el siguiente sprint ni se marca una historia `Done` hasta que este checklist esté completo y firmado.
+>
+> **Actualización 2026-12-26 (secuencia):** el gate S1 quedó **APROBADO** el 2026-12-26 (alcance revisado local/demo; ver [sprint-01-scope-change.md](sprint-01-scope-change.md)). S2 queda **habilitado para planificación**, pero al 2026-12-26 **no ha iniciado**, sus historias siguen en `Backlog` y este checklist conserva la auditoría histórica 2026-12-20 (**RECHAZADO** por ausencia de implementación/evidencia).
 
 ## Hallazgos bloqueantes de la auditoría
 
@@ -19,7 +21,7 @@
 - **DoD no cumplida:** ninguna historia tiene AC demostrados, code review, tests, staging ni rollback probado.
 - **UAT no ejecutada ni firmada:** lista preparada, 0 casos ejecutados; no hay firma de PO/cliente.
 - **Sin aprobaciones:** no hay registro de aprobación de PO, Tech Lead ni QA; no se admiten waivers para ítems críticos.
-- **Bloqueo de secuencia:** el gate de S1 está **RECHAZADO**; este sprint **no se inicia** hasta aprobar el gate anterior. Este documento audita artefactos de backlog/plan tentativo, no autoriza ejecución.
+- **Bloqueo de secuencia:** al 2026-12-20 el gate S1 estaba RECHAZADO; fue **APROBADO** el 2026-12-26, por lo que S2 queda habilitado para planificación pero **no iniciado**. Este documento audita artefactos de backlog/plan tentativo, no autoriza ejecución hasta completar planificación/DoR/firmas.
 
 ## A. Artefactos del sprint
 
@@ -143,7 +145,7 @@ No se registran waivers. No proceden para P0/P1, smoke ausente/rojo, seguridad, 
 
 - [ ] **APROBADO** — todos los ítems obligatorios completos, sin P0/P1, smoke/UAT verdes.
 - [x] **RECHAZADO** — falta implementación/evidencia, DoR/DoD sin firmar, pruebas no ejecutadas y UAT sin firma.
-- [x] **BLOQUEADO POR SECUENCIA** — gate S1 RECHAZADO; el sprint S2 no puede iniciarse.
+- [ ] **BLOQUEADO POR SECUENCIA** — superado: gate S1 **APROBADO** 2026-12-26; S2 habilitado para planificación pero no iniciado.
 
 **Decisión:** `RECHAZADO`  
 **Fecha de auditoría:** 2026-12-20  
@@ -151,7 +153,7 @@ No se registran waivers. No proceden para P0/P1, smoke ausente/rojo, seguridad, 
 
 **Notas y acciones requeridas para re-auditar:**
 
-1. Aprobar primero el Sprint Gate de S1 (secuencia obligatoria); no iniciar S2 mientras siga RECHAZADO.
+1. Gate S1 **APROBADO** el 2026-12-26 (secuencia cumplida); completar planificación formal/DoR de S2 antes de iniciar su ejecución.
 2. Firmar DoR por historia (PO + Tech Lead) y disponer de datos/entorno de prueba.
 3. Ejecutar smoke/unit/integration/e2e con evidencia reproducible (commit, entorno, comando, fecha, conteos, cobertura).
 4. Cumplir DoD por historia, desplegar en staging y ejecutar UAT con firma de PO/cliente.

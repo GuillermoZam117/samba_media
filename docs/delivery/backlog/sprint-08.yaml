@@ -2,17 +2,19 @@ sprint:
   id: S8
   number: 8
   name: "Seguridad, escala, handover y release"
-  calendar: "Semanas 16–17 (10 días hábiles)"
-  duration_days: 10
-  capacity_sp: 24
-  goal: "Cerrar el MVP con hardening de seguridad, pruebas de carga/escala, documentación operativa y un release candidate desplegable con verificación post-release y rollback."
-  test_focus: "Escaneos de seguridad/dependencias, pruebas negativas authz/RLS/API local, carga y reconexión masiva, validación de enlaces/docs, smoke post-release y ensayo de migración/rollback."
-  uat_focus: "PO/cliente firma aceptación final; Tech Lead/QA revisan informe de seguridad, capacidad, handover y evidencia de release."
+  calendar: "Semanas 16–18 (15 días hábiles; replanificado 2026-12-26)"
+  duration_days: 15
+  capacity_sp: 38
+  goal: "Cerrar el MVP con matriz OS real (Windows Session 1, Wayland, reboot y servicio en VM), piloto real 1–2 equipos, hardening de seguridad, pruebas de carga/escala, documentación operativa y un release candidate desplegable con verificación post-release y rollback."
+  test_focus: "VMs Windows/Linux reales (Session 1, Wayland, reboot, servicio), piloto de campo con 1–2 equipos y UAT firmada, escaneos de seguridad/dependencias, pruebas negativas authz/RLS/API local, carga y reconexión masiva, validación de enlaces/docs, smoke post-release y ensayo de migración/rollback."
+  uat_focus: "UAT de campo en 1–2 equipos reales (US-038) y aceptación final del PO/cliente; Tech Lead/QA revisan matriz OS, informe de seguridad, capacidad, handover y evidencia de release."
+  scope_change: "docs/delivery/sprints/sprint-01-scope-change.md (2026-12-26)"
   dependencies: [S7]
   risks:
     - "El release no debe iniciar sin todos los gates previos aprobados; este sprint está bloqueado hasta entonces."
     - "Los escaneos pueden encontrar hallazgos P0/P1; no se aceptan waivers de seguridad."
     - "El despliegue a producción requiere ventana, backup verificado y plan de rollback ensayado."
+    - "US-037/US-038 requieren VMs y 1–2 equipos reales disponibles; si no lo están, el sprint no se cierra y US-036 (release) no se inicia."
 stories:
   - id: US-033
     title: "Hardening de seguridad, revisión de dependencias y pentest interno"
@@ -154,7 +156,7 @@ stories:
     priority: P0
     estimate_sp: 8
     requirements: [NFR-01, NFR-02, NFR-03, NFR-05, NFR-07]
-    dependencies: [US-033, US-034, US-035]
+    dependencies: [US-033, US-034, US-035, US-037, US-038]
     story: >-
       Como Product Owner, quiero un release candidate verificable y un despliegue a producción con
       migración, monitoreo y rollback listos para liberar el MVP con evidencia y aceptación final.
@@ -192,3 +194,97 @@ stories:
         expected: "Los criterios de aceptación del alcance MVP están demostrados."
       - case: "Se simula un fallo crítico post-release."
         expected: "El rollback se ejecuta según runbook y se documenta el incidente."
+
+  - id: US-037
+    title: "Matriz OS real: Windows Session 1, Wayland, reboot y servicio en VM"
+    epic: E3
+    priority: P0
+    estimate_sp: 8
+    requirements: [FR-07, FR-08, FR-09, NFR-02, NFR-06]
+    dependencies: [US-006, US-008, US-024]
+    story: >-
+      Como Tech Lead, quiero validar el agente en VMs reales Windows/Linux y displays reales
+      (Windows Session 1, Wayland, reinicio) para garantizar que la captura y el reinicio funcionan
+      en sistemas operativos reales y no solo en el entorno local/demo.
+    ac:
+      - "Dado Windows con sesión interactiva (Session 1) y el agente como servicio, cuando se ejecuta screenshot, entonces el broker con IPC autenticado (named pipe ACL) captura la pantalla y sube la imagen; sin sesión falla limpio con capability false y error claro."
+      - "Dado Linux con Wayland real, cuando se ejecuta screenshot, entonces captura mediante el adaptador Wayland o falla limpio documentado sin bloquear el agente; la capability refleja el soporte real."
+      - "Dado el agente instalado como servicio systemd/Windows Service en VM con env-file, cuando se reinicia la VM, entonces conserva identidad (state.json/SQLite según US-024), reanuda heartbeat sin re-enrolarse y reporta offline→online."
+      - "Dado un comando reboot en VM, cuando se ejecuta, entonces reinicia una sola vez, persiste PRE_REBOOT y al volver reporta SUCCEEDED/VERIFIED sin duplicar efectos."
+    scope_in:
+      - "VMs reales Windows y Linux para el agente y la API de pruebas."
+      - "Broker Windows Session 1 con IPC autenticado y captura Windows real."
+      - "Captura Wayland real y fallback documentado."
+      - "Instalación y operación real del servicio systemd/Windows Service en VM."
+      - "Reinicio real de VM con reconciliación offline→online."
+    scope_out:
+      - "Piloto de campo con equipos de cliente (US-038)."
+      - "Cambios de arquitectura del agente o del protocolo de comandos."
+      - "Self-update y reconciliación target-state (US-022..US-024, S5)."
+    nfr:
+      - "Reinicios en ventana de mantenimiento acordada; evidencia con logs/snapshots de VM."
+      - "Sin shell general ni puertos entrantes; límites de tamaño y timeout de captura."
+    tasks:
+      - {title: "Provisionar VMs Windows con sesión interactiva y Linux con Wayland para pruebas", role: "QA", estimate: "6h"}
+      - {title: "Implementar y validar broker Windows Session 1 con IPC autenticado y captura real", role: "Agent", estimate: "16h"}
+      - {title: "Validar captura Wayland real y fallback sin display", role: "Agent", estimate: "8h"}
+      - {title: "Instalar y operar el servicio systemd/Windows Service en VM; validar reboot real y offline→online", role: "QA", estimate: "10h"}
+      - {title: "Documentar matriz OS, fallos conocidos y evidencia de VM", role: "Tech Lead", estimate: "4h"}
+    tests:
+      smoke:
+        - "Screenshot en VM Windows con sesión y en VM Linux con X11/Wayland devuelve imagen válida o error limpio documentado."
+      unit:
+        - "Detección de capability screenshot/reboot y validación de parámetros por SO real."
+      integration:
+        - "Comando screenshot sin sesión/Session 0 devuelve FAILED con error claro y no deja el comando colgado."
+      e2e:
+        - "Reboot en VM: comando pasa a RUNNING, dispositivo queda offline y al volver reporta SUCCEEDED/VERIFIED; servicio instalado arranca solo tras reinicio."
+    uat:
+      - case: "Técnico/QA ejecuta screenshot y reboot controlado en VM Windows con sesión y VM Linux con Wayland."
+        expected: "Captura válida o error limpio documentado; reboot único con offline→online y evidencia."
+      - case: "Se instala el agente como servicio en VM Windows/Linux y se reinicia la VM."
+        expected: "El servicio arranca solo, conserva identidad y reanuda heartbeat tras el reinicio."
+
+  - id: US-038
+    title: "Piloto real 1–2 equipos y UAT de campo"
+    epic: E5
+    priority: P0
+    estimate_sp: 6
+    requirements: [FR-02, FR-07, FR-09, NFR-03, NFR-08]
+    dependencies: [US-005, US-009, US-037]
+    story: >-
+      Como Product Owner/operador, quiero ejecutar un piloto de campo con 1–2 equipos reales para
+      validar enrolamiento, operación y UAT firmada antes del release.
+    ac:
+      - "Dado 1–2 equipos reales (Windows/Linux), cuando se enrolan con código one-time y se operan desde la consola, entonces se ven online, reciben comandos firmados y la auditoría queda registrada."
+      - "Dado el piloto en campo, cuando se ejecuta la UAT de 10 casos con el PO/cliente, entonces la evidencia se registra y se firma la aceptación o se levantan defectos con dueño."
+      - "Dado un corte de red o reinicio en un equipo piloto, cuando reconecta, entonces conserva identidad, no duplica efectos y el panel refleja el estado real."
+    scope_in:
+      - "Preparación de 1–2 equipos reales y red de acceso remoto (Tailscale)."
+      - "Runbook de piloto, enrolamiento, operación y ejecución de UAT de campo firmada."
+      - "Registro de defectos, lecciones y evidencia de campo."
+    scope_out:
+      - "Despliegue a producción (US-036)."
+      - "Certificación externa o pentest de terceros."
+    nfr:
+      - "Ventana acordada con el owner de los equipos; acceso solo vía Tailscale, sin exponer a LAN/internet."
+      - "Datos mínimos y sin secretos en logs/evidencia."
+    tasks:
+      - {title: "Preparar 1–2 equipos reales, red Tailscale y ventana de pruebas", role: "QA", estimate: "6h"}
+      - {title: "Enrolar y operar los equipos desde la consola (heartbeat, comandos, auditoría)", role: "QA", estimate: "8h"}
+      - {title: "Ejecutar UAT de campo de 10 casos y firmar aceptación", role: "PO", estimate: "8h"}
+      - {title: "Documentar evidencia, defectos y lecciones del piloto", role: "Tech Lead", estimate: "4h"}
+    tests:
+      smoke:
+        - "Los equipos piloto aparecen online en la consola y responden heartbeat tras reinicio del agente."
+      unit:
+        - "Cálculo de estado con umbrales normal/crítico e histéresis (regresión)."
+      integration:
+        - "Corte de red simulado y reconexión sin duplicar comandos ni perder identidad."
+      e2e:
+        - "Flujo de campo: enrolar equipo real → ver online → enviar screenshot/reboot → ver resultado y auditoría."
+    uat:
+      - case: "PO/operador ejecuta la UAT de campo de 10 casos en 1–2 equipos reales."
+        expected: "Casos PASS con evidencia y firma; defectos P0/P1 cerrados."
+      - case: "Se corta la red y se reinicia un equipo piloto."
+        expected: "El agente reconecta con backoff, conserva identidad y no duplica comandos."

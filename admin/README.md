@@ -12,7 +12,9 @@ son tres assets estáticos (`index.html`, `app.js`, `styles.css`) en vanilla JS.
 > **Alcance S1:** consola de operador para el piloto (lista/detalle de dispositivos, consola de
 > comandos y auditoría). La consola central de plataforma, gestión de tenants/usuarios y
 > controles avanzados siguen planificados para **Sprint S2** (US-010/US-011).
-> **Gate S1:** en curso y **NO APROBADO**; UAT de piloto 1–2 equipos y firmas pendientes.
+> **Gate S1:** **APROBADO el 2026-12-26** en alcance revisado local/demo (UAT local 10/10
+> firmada por el sponsor). El piloto real 1–2 equipos/UAT de campo se trasladó a US-038 (S8,
+> no waiver); ver [`docs/delivery/sprints/sprint-01-scope-change.md`](../docs/delivery/sprints/sprint-01-scope-change.md).
 
 ## Estado
 
@@ -35,9 +37,11 @@ son tres assets estáticos (`index.html`, `app.js`, `styles.css`) en vanilla JS.
 - [x] Estados vacíos/errores en español, `aria-live`, `role="alert"`, foco gestionado y
       etiquetas asociadas a todos los campos.
 - [x] CSP restrictiva y headers de seguridad; DOM construido sin `innerHTML` dinámico.
-- [ ] Captura real en Windows/Linux y UAT piloto 1–2 equipos con firma PO/cliente (la captura
-      real Linux X11 está cubierta localmente por `scripts/e2e-s1.sh` + Xvfb y el render por
-      `scripts/ui-smoke.cjs`; Windows Session 1 sigue pendiente, `S1-DEBT-01`).
+- [x] Captura real Linux X11 local (Xvfb+ffmpeg) con descarga/render en consola
+      (`scripts/e2e-s1.sh` + `scripts/ui-smoke.cjs`) y UAT local 10/10 firmada (2026-12-26).
+- [ ] Matriz OS real (Windows Session 1/captura Windows, Wayland, servicio/reboot en VM) y
+      piloto real 1–2 equipos con UAT de campo: trasladados a **US-037/US-038 (S8)** por
+      cambio de alcance aprobado (no waiver).
 
 ## Rutas y montaje
 
@@ -105,5 +109,6 @@ Cobertura de pruebas actual:
 - No hay consola central/superadmin ni cambio de contexto de cliente en UI (S2).
 - La captura se muestra en el detalle del dispositivo; no hay galería ni streaming de vídeo.
 - Polling por intervalo (sin WebSocket/push).
-- El piloto real con 1–2 equipos Windows/Linux y su UAT firmada están pendientes; el gate S1
-  no se aprueba con esta implementación sola.
+- La matriz OS real (Windows Session 1, Wayland, servicio/reboot en VM) y el piloto real con
+  1–2 equipos y su UAT de campo quedaron trasladados a US-037/US-038 (S8) por cambio de
+  alcance aprobado (no waiver); el release US-036 depende de ambas.

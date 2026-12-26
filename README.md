@@ -16,9 +16,13 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
   aprobación explícita del sponsor/owner; equipo unipersonal). Evidencia:
   [`docs/delivery/evidence/sprint-00/RESULTS.md`](docs/delivery/evidence/sprint-00/RESULTS.md)
   y [`docs/delivery/sprints/sprint-00-gate.md`](docs/delivery/sprints/sprint-00-gate.md).
-- **Sprint S1 (Enrolamiento, agente mínimo y comandos firmados):** **EN CURSO**; gate S1
-  **NO APROBADO** (cierre no solicitado) y ninguna historia de S1 está `Done`.
-  Implementación local y automatización en verde (`2722e8e` + `2ce3d83` + docs):
+- **Sprint S1 (Enrolamiento, agente mínimo y comandos firmados):** **CERRADO — gate APROBADO**
+  (2026-12-26; aprobación explícita del sponsor/owner, equipo unipersonal) tras replanificación
+  de alcance aprobada por el PO/sponsor ([`sprint-01-scope-change.md`](docs/delivery/sprints/sprint-01-scope-change.md),
+  no waiver). US-005..US-009 `Done`; UAT local dev/demo 10/10 PASS firmada. Evidencia:
+  [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md)
+  y [`docs/delivery/sprints/sprint-01-gate.md`](docs/delivery/sprints/sprint-01-gate.md).
+  Implementación local y automatización en verde (`2722e8e` + `2ce3d83` + tests `4db1fd6`):
   - US-005: enrolamiento one-time con hash de códigos/tokens, TTL/`max_attempts`, rate
     limit y auditoría; canje atómico y replay rechazado; rotación/revocación de token de
     dispositivo (`POST /v1/devices/{deviceId}/tokens/rotate|revoke`) con scope, cross-tenant
@@ -27,30 +31,30 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
     `state.json` (`0600`), journal JSONL append-only, heartbeat con jitter/backoff,
     configuración `--env-file`/`SAMBA_AGENT_ENV_FILE`, builds Linux/Windows y empaquetado
     de servicio (systemd endurecido + polkit + scripts Linux; Windows Service con
-    `-install-service`/`-uninstall-service`); pendiente instalación/operación en VM y SQLite
-    local (diferida a JSON/JSONL).
+    `-install-service`/`-uninstall-service`) validado localmente.
   - US-007: comandos firmados Ed25519 sobre JSON canónico, allowlist, outbox con lease/TTL,
     idempotencia por tenant, ACK/resultado/cancelación, auditoría y filtros/paginación de
     dispositivos (`migration 0004`).
   - US-008: polling y verificación de comandos en el agente; `screenshot` Linux
-    X11 (fallback `ffmpeg`)/Wayland/headless y `reboot` Linux/Windows; subida de PNG
-    (`POST /v1/screenshots`, RLS, SHA-256, máx 25 MiB) y descarga autenticada
+    X11 (fallback `ffmpeg`)/Wayland/headless y `reboot` Linux/Windows (base local); subida de
+    PNG (`POST /v1/screenshots`, RLS, SHA-256, máx 25 MiB) y descarga autenticada
     (`GET /v1/screenshots/{id}`); estado local `commands.json`, `PRE_REBOOT` y reconciliación.
-    Captura X11 real local cubierta con Xvfb+ffmpeg; pendiente broker Windows Session 1,
-    Wayland y reboot reales en VM.
+    Captura X11 real local cubierta con Xvfb+ffmpeg.
   - US-009: consola admin embebida en `/admin/` con CSP restrictiva (`img-src 'self' data:`),
     login/MFA, lista/detalle, filtros, consola de comandos con idempotencia, auditoría y
     render de captura autenticada como data URL; liveness `online/stale/offline` con
-    umbrales/histéresis. Pendiente piloto 1–2 equipos reales y UAT.
-  - Evidencia S1 (parcial): [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md),
-    set de pruebas [`docs/delivery/qa/sprint-01/README.md`](docs/delivery/qa/sprint-01/README.md)
-    y gate [`docs/delivery/sprints/sprint-01-gate.md`](docs/delivery/sprints/sprint-01-gate.md).
-- **Sprints S2–S8:** planificados en el backlog, **no iniciados**; bloqueados hasta
-  aprobar el gate de S1.
-- **Pendiente:** `player/` sigue como placeholder (S4); la consola `admin/` ya es funcional
-  para S1. Quedan pendientes de S1 la instalación/operación del servicio del agente en VM,
-  broker Windows Session 1, Wayland/reboot reales en VM, UAT de piloto firmada,
-  code review/aprobaciones y staging (la cobertura ya cumple: 82.9% en código nuevo/modificado).
+    umbrales/histéresis.
+  - **Diferido formalmente a S8 (no waiver):** matriz OS real en VMs (broker Windows Session 1
+    con IPC, captura Windows/Wayland real, instalación/operación del servicio y reboot real
+    con offline→online) → **US-037** (8 SP); piloto real 1–2 equipos y UAT de campo →
+    **US-038** (6 SP). S8 pasa a 38 SP / 15 días hábiles (Semanas 16–18); US-036 (release)
+    depende de US-037 y US-038. SQLite local del agente sigue en US-024 (S5).
+- **Sprints S2–S8:** planificados en el backlog, **no iniciados**. S2 queda habilitado para
+  planificación tras el gate S1 APROBADO, pero no ha iniciado; S3–S8 dependen de los gates
+  previos. Sus gates conservan la auditoría histórica 2026-12-20 (RECHAZADO).
+- **Pendiente / fuera de S1:** `player/` sigue como placeholder (S4); la consola `admin/` ya es
+  funcional para S1. No se declara release de producto: staging/producción y rollback
+  operativo quedan en US-036 (S8), que depende de US-037/US-038 (matriz OS real y piloto).
 - **Nota:** [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md) es la
   auditoría histórica del 2026-12-20; el estado vigente está en los gates de cada sprint.
 
@@ -213,12 +217,13 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
 > final la contraseña dev de `samba_app`; si ejecutas `make test-integration` por separado,
 > ejecuta `make migrate` antes de `make api` o `make smoke`.
 >
-> Evidencia S1 local (2026-12-23, commits de código `2722e8e` + `2ce3d83`; tests/cobertura
-> `4db1fd6`, 2026-12-26): OpenAPI 35 paths/60 schemas, 17 paquetes unit `ok`, 17 paquetes
+> Evidencia S1 local (re-ejecución 2026-12-26, commits de código `2722e8e` + `2ce3d83`;
+> tests/cobertura `4db1fd6`): OpenAPI 35 paths/60 schemas, 17 paquetes unit `ok`, 17 paquetes
 > integration/contract `ok`, smoke `28/28`, E2E S0 `12/12`, E2E S1 `78/78` (captura X11 real
-> incluida), UI smoke `38/38`, builds Linux/Windows del agente OK, `govulncheck` sin
-> vulnerabilidades, cobertura 39.1% global / 82.9% en código nuevo/modificado (umbral ≥80%
-> cumplido). Detalle y pendientes en
+> incluida), UI smoke `38/38`, tests de reboot/reconciliación 5/5, builds Linux/Windows del
+> agente OK, `govulncheck` sin vulnerabilidades, cobertura 39.1% global / 82.9% en código
+> nuevo/modificado (umbral ≥80% cumplido) y UAT local 10/10 firmada por el sponsor. Detalle y
+> pendientes diferidos a US-037/US-038 (S8) en
 > [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md).
 
 ## Documentación
@@ -235,7 +240,7 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
   [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md).
 - Backlog por sprint: [`docs/delivery/backlog.md`](docs/delivery/backlog.md).
 - Evidencia S0: [`docs/delivery/evidence/sprint-00/RESULTS.md`](docs/delivery/evidence/sprint-00/RESULTS.md).
-- Evidencia S1 (en curso): [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md).
+- Evidencia S1 (cerrado): [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md).
 
 ## Seguridad y contribución
 

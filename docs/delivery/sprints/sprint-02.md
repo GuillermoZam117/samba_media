@@ -1,6 +1,6 @@
 # Sprint S2 — Consolas multi-tenant, auditoría y bootstrap remoto
 
-> **Estado:** Plan tentativo de backlog — **NO INICIADO**.  
+> **Estado:** Plan tentativo de backlog — **NO INICIADO** (habilitado para planificación tras el gate S1 APROBADO el 2026-12-26).  
 > **Gate de auditoría (2026-12-20):** **RECHAZADO** — ver [checklist del gate](sprint-02-gate.md).  
 > **Regla:** ningún sprint se inicia, cierra o pasa al siguiente hasta que el Sprint Gate esté aprobado por PO, Tech Lead y QA (`AGENTS.md`, `docs/delivery/README.md`).
 
@@ -12,8 +12,8 @@
 - **Capacidad:** 28 SP
 - **Comprometido:** 28 SP
 - **Buffer:** 0 SP
-- **Dependencias:** S1
-- **Estado:** No iniciado (plan tentativo) — todas las historias en `Backlog`.
+- **Dependencias:** S1 (gate **APROBADO** 2026-12-26)
+- **Estado:** No iniciado (plan tentativo) — habilitado para planificación tras el gate S1 APROBADO (2026-12-26); todas las historias en `Backlog`.
 - **Artefactos:** [Backlog](../backlog.md) · [Backlog YAML](../backlog/sprint-02.yaml) · [Set de pruebas](../qa/sprint-02/README.md) · [UAT](../uat/sprint-02.md) · [Gate](sprint-02-gate.md)
 
 ## 2. Objetivo
@@ -46,7 +46,7 @@ Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grup
 
 ## 6. Dependencias
 
-- Dependencias de sprint: S1.
+- Dependencias de sprint: S1 (gate **APROBADO** 2026-12-26; S2 habilitado para planificación, no iniciado).
 - US-010: US-003, US-009.
 - US-011: US-002, US-003, US-010.
 - US-012: US-007, US-010, US-011.
@@ -56,7 +56,7 @@ Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grup
 
 - Un fallo de autorización por recurso puede exponer datos entre clientes; cubrir con pruebas negativas.
 - RDP Wrapper/XRDP dependen de versión/entorno; documentar alternativas y no usarlos como única vía.
-- **Riesgo de secuencia:** si el gate del sprint anterior no está aprobado, este sprint no inicia; no se admite waiver.
+- **Riesgo de secuencia:** el gate S1 está APROBADO (2026-12-26), por lo que S2 queda habilitado para planificación; no se inicia hasta completar la planificación/DoR y firmas del sprint. No se admite waiver.
 
 ## 8. Plan de pruebas
 
@@ -76,7 +76,7 @@ Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grup
 
 ## 10. Estado DoR / DoD
 
-- **DoR:** checklist documental preparada por historia; **no cumplida** (faltan firmas PO + Tech Lead, datos/entorno de prueba y desbloqueo de gates previos).
+- **DoR:** checklist documental preparada por historia; **no cumplida** (faltan firmas PO + Tech Lead, datos/entorno de prueba y planificación formal de inicio; el gate S1 ya está APROBADO).
 - **DoD:** checklist preparada; **no cumplida** (sin implementación, code review, pruebas, staging ni UAT).
 - Ninguna historia está `Ready`, `Verified`, `UAT` ni `Done`; todas permanecen en `Backlog`.
 
@@ -86,4 +86,4 @@ Habilitar consola central de plataforma y consola por cliente con RBAC/RLS, grup
 - Smoke, unit, integration y e2e 100% verdes con evidencia reproducible (commit, entorno, comando, conteos).
 - DoD cumplida por historia; UAT ejecutada y firmada por PO/cliente; sin P0/P1 abiertos.
 - Checklist completo: [sprint-02-gate.md](sprint-02-gate.md).
-- Resultado de auditoría actual: **RECHAZADO**.
+- Resultado de auditoría actual: **RECHAZADO** (auditoría histórica 2026-12-20; sprint no iniciado, pendiente de planificación formal).
