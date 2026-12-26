@@ -109,6 +109,7 @@ func TestIntegrationScreenshotUploadDownloadScopeAndAudit(t *testing.T) {
 	if n := env.countAuditRows(t, "screenshot.upload", seed.ClientAID); n < 2 {
 		t.Errorf("screenshot.upload audit rows = %d, want >= 2", n)
 	}
+	env.requireRawError(t, http.MethodGet, "/v1/screenshots/not-a-uuid", opA, "", http.StatusBadRequest, "validation_error")
 
 	// Cross-tenant access is 403 and audited; missing resource is 404.
 	cross, err := env.v1.GetScreenshotWithResponse(ctx, screenshotID, bearer(opB))
@@ -119,6 +120,66 @@ func TestIntegrationScreenshotUploadDownloadScopeAndAudit(t *testing.T) {
 	if n := env.countAuditRows(t, "authz.denied", seed.ClientBID); n == 0 {
 		t.Error("cross-tenant screenshot access was not audited as authz.denied")
 	}
+
+	// Site-scoped technician cannot read a screenshot from a client-level device.
+	techA := env.loginPlain(t, "tech-a@samba.test", seed.DefaultPassword)
+	scopedDenied, err := env.v1.GetScreenshotWithResponse(ctx, screenshotID, bearer(techA))
+	if err != nil {
+		t.Fatalf("site-scoped GetScreenshot: %v", err)
+	}
+	requireErrorCode(t, "site-scoped GET /screenshots/{id}", scopedDenied.StatusCode(), http.StatusForbidden, scopedDenied.JSON403, "forbidden")
+	if n := env.countAuditRows(t, "authz.denied", seed.ClientAID); n == 0 {
+		t.Error("scope-denied screenshot access was not audited as authz.denied")
+	}
+
+	// A device enrolled into the technician's project/site resolves project/site on download.
+	projectA1 := mustOpenAPIUUID(t, seed.ProjectA1ID)
+	siteA1 := mustOpenAPIUUID(t, seed.SiteA1ID)
+	ttl := 600
+	enr, err := env.v1.PostEnrollmentsWithResponse(ctx, openapiclient.CreateEnrollmentRequest{
+		ClientId: clientA, ProjectId: &projectA1, SiteId: &siteA1, TtlSeconds: &ttl,
+	}, bearer(opA))
+	if err != nil {
+		t.Fatalf("PostEnrollments scoped: %v", err)
+	}
+	requireStatus(t, "POST /enrollments scoped", enr.StatusCode(), http.StatusCreated)
+	if enr.JSON201 == nil || enr.JSON201.EnrollmentCode == "" {
+		t.Fatalf("scoped enrollment response = %s", enr.GetBody())
+	}
+	caps := commandCaps(true)
+	scopedEnrolled, err := env.v1.PostDeviceEnrollWithResponse(ctx, openapiclient.EnrollRequest{
+		EnrollmentCode: enr.JSON201.EnrollmentCode,
+		Hostname:       "shot-scoped-01",
+		Os:             "linux",
+		Arch:           "amd64",
+		AgentVersion:   "0.1.0",
+		Capabilities:   &caps,
+	})
+	if err != nil {
+		t.Fatalf("PostDeviceEnroll scoped: %v", err)
+	}
+	requireStatus(t, "POST /device/enroll scoped", scopedEnrolled.StatusCode(), http.StatusOK)
+	if scopedEnrolled.JSON200 == nil {
+		t.Fatalf("scoped enroll response = %s", scopedEnrolled.GetBody())
+	}
+	scopedUpload, err := env.v1.UploadScreenshotWithBodyWithResponse(ctx, nil, "image/png",
+		bytes.NewReader(png), bearer(scopedEnrolled.JSON200.Token))
+	if err != nil {
+		t.Fatalf("UploadScreenshot scoped device: %v", err)
+	}
+	requireStatus(t, "POST /screenshots scoped device", scopedUpload.StatusCode(), http.StatusCreated)
+	if scopedUpload.JSON201 == nil || scopedUpload.JSON201.ScreenshotId == nil {
+		t.Fatalf("scoped upload response = %s", scopedUpload.GetBody())
+	}
+	scopedDownload, err := env.v1.GetScreenshotWithResponse(ctx, *scopedUpload.JSON201.ScreenshotId, bearer(techA))
+	if err != nil {
+		t.Fatalf("GetScreenshot scoped device: %v", err)
+	}
+	requireStatus(t, "GET /screenshots/{id} scoped device", scopedDownload.StatusCode(), http.StatusOK)
+	if !bytes.Equal(scopedDownload.Body, png) {
+		t.Errorf("scoped screenshot download differs from uploaded PNG")
+	}
+
 	missingID := openapi_types.UUID(uuid.New())
 	missing, err := env.v1.GetScreenshotWithResponse(ctx, missingID, bearer(opA))
 	if err != nil {

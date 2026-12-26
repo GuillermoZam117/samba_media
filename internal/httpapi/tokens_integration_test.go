@@ -45,6 +45,17 @@ func TestIntegrationDeviceTokenRotationAndRevocation(t *testing.T) {
 		t.Fatalf("RotateDeviceToken as operator: %v", err)
 	}
 	requireErrorCode(t, "rotate as operator", opRotate.StatusCode(), http.StatusForbidden, opRotate.JSON403, "forbidden")
+	opRevoke, err := env.v1.RevokeDeviceTokensWithResponse(ctx, deviceID, bearer(opA))
+	if err != nil {
+		t.Fatalf("RevokeDeviceTokens as operator: %v", err)
+	}
+	requireErrorCode(t, "revoke as operator", opRevoke.StatusCode(), http.StatusForbidden, opRevoke.JSON403, "forbidden")
+
+	// Malformed device ids are rejected before touching the store.
+	env.requireRawError(t, http.MethodPost, "/v1/devices/not-a-uuid/tokens/rotate", adminA.AccessToken, "",
+		http.StatusBadRequest, "validation_error")
+	env.requireRawError(t, http.MethodPost, "/v1/devices/not-a-uuid/tokens/revoke", adminA.AccessToken, "",
+		http.StatusBadRequest, "validation_error")
 
 	// TTL bounds are validated server-side even if a client bypasses the schema.
 	env.requireRawError(t, http.MethodPost, "/v1/devices/"+deviceID.String()+"/tokens/rotate", adminA.AccessToken,
@@ -138,4 +149,56 @@ func TestIntegrationDeviceTokenRotationAndRevocation(t *testing.T) {
 		t.Fatalf("RevokeDeviceTokens missing: %v", err)
 	}
 	requireErrorCode(t, "revoke missing device", missingRevoke.StatusCode(), http.StatusNotFound, missingRevoke.JSON404, "not_found")
+
+	// A site-scoped technician can rotate a device enrolled in its project/site.
+	techA := env.loginPlain(t, "tech-a@samba.test", seed.DefaultPassword)
+	projectA1 := mustOpenAPIUUID(t, seed.ProjectA1ID)
+	siteA1 := mustOpenAPIUUID(t, seed.SiteA1ID)
+	enr, err := env.v1.PostEnrollmentsWithResponse(ctx, openapiclient.CreateEnrollmentRequest{
+		ClientId: clientA, ProjectId: &projectA1, SiteId: &siteA1, TtlSeconds: &ttl,
+	}, bearer(opA))
+	if err != nil {
+		t.Fatalf("PostEnrollments scoped: %v", err)
+	}
+	requireStatus(t, "POST /enrollments scoped", enr.StatusCode(), http.StatusCreated)
+	if enr.JSON201 == nil || enr.JSON201.EnrollmentCode == "" {
+		t.Fatalf("scoped enrollment response = %s", enr.GetBody())
+	}
+	caps := commandCaps(true)
+	scopedEnrolled, err := env.v1.PostDeviceEnrollWithResponse(ctx, openapiclient.EnrollRequest{
+		EnrollmentCode: enr.JSON201.EnrollmentCode,
+		Hostname:       "token-scope-01",
+		Os:             "linux",
+		Arch:           "amd64",
+		AgentVersion:   "0.1.0",
+		Capabilities:   &caps,
+	})
+	if err != nil {
+		t.Fatalf("PostDeviceEnroll scoped: %v", err)
+	}
+	requireStatus(t, "POST /device/enroll scoped", scopedEnrolled.StatusCode(), http.StatusOK)
+	if scopedEnrolled.JSON200 == nil {
+		t.Fatalf("scoped enroll response = %s", scopedEnrolled.GetBody())
+	}
+	techRotate, err := env.v1.RotateDeviceTokenWithResponse(ctx, scopedEnrolled.JSON200.DeviceId,
+		openapiclient.RotateDeviceTokenRequest{}, bearer(techA))
+	if err != nil {
+		t.Fatalf("RotateDeviceToken as technician: %v", err)
+	}
+	requireStatus(t, "rotate scoped device as technician", techRotate.StatusCode(), http.StatusOK)
+	if techRotate.JSON200 == nil || techRotate.JSON200.Token == "" {
+		t.Fatalf("technician rotate response = %s", techRotate.GetBody())
+	}
+
+	// A client-level device (no project/site) is outside the technician scope.
+	clientDeviceID, _, _ := env.enrollDeviceWithCaps(t, opA, clientA, "token-scope-02", commandCaps(true))
+	denied, err := env.v1.RotateDeviceTokenWithResponse(ctx, clientDeviceID,
+		openapiclient.RotateDeviceTokenRequest{}, bearer(techA))
+	if err != nil {
+		t.Fatalf("RotateDeviceToken out of scope: %v", err)
+	}
+	requireErrorCode(t, "rotate out-of-scope device", denied.StatusCode(), http.StatusForbidden, denied.JSON403, "forbidden")
+	if n := env.countAuditRows(t, "authz.denied", seed.ClientAID); n == 0 {
+		t.Fatal("scope-denied rotate was not audited as authz.denied")
+	}
 }
