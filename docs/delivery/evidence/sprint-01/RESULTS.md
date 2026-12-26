@@ -1,7 +1,7 @@
 # Evidencia de verificación — Sprint S1 (en curso)
 
 - **Rama:** `main`
-- **Fecha:** 2026-12-23 (UTC)
+- **Fecha:** 2026-12-23 (UTC); actualización de pruebas/cobertura 2026-12-26 (UTC)
 - **Responsable ejecución:** agente IA (OpenCode) en entorno local del owner
 - **Entorno:** Linux, Go 1.27.5 (repo fija `go 1.26.0`), PostgreSQL 16 en `127.0.0.1:55432` (contenedor dev), API local
   `127.0.0.1:18081`/`18082`, Xvfb + ffmpeg para captura X11 real, Chrome 158 + Playwright para UI smoke
@@ -18,11 +18,14 @@
 | US-008 (fix) | `eb57a079581499c516bcb3071216e2401b39d2b3` | No anunciar `screenshot.supported=true` en Windows hasta implementar el broker Session 1. |
 | S1-DEBT-03 / S1-DEBT-05 | `2722e8e4a1f4a2dd02585ec1515afd85092296c0` | Migración `0005_screenshots.sql` + RLS; endpoints `POST /v1/screenshots`, `GET /v1/screenshots/{id}`; rotación/revocación de token de dispositivo (`POST /v1/devices/{deviceId}/tokens/rotate\|revoke`) con scope/cross-tenant/auditoría; agente sube PNG tras `SUCCEEDED`, enriquece `outputText` y usa fallback `ffmpeg` X11; consola admin renderiza la captura autenticada (data URL compatible con CSP); `e2e-s1.sh` con Xvfb+ffmpeg real y `ui-smoke.cjs` con captura; OpenAPI 35 paths/60 schemas y cliente regenerado. |
 | S1-DEBT-02 / S1-DEBT-06 | `2ce3d83ed22c0e6918fd0a5c4d7884760e5ba89e` | Empaquetado de servicio systemd endurecido + polkit + scripts Linux; Windows Service (`-install-service`/`-uninstall-service`, recuperación y Event Log); config `--env-file`/`SAMBA_AGENT_ENV_FILE`; target `make vuln` y job CI `govulncheck`; tests de config/servicio. |
+| S1-DEBT-06 (cierre local) | `4db1fd663736eb1e256e2d660b8634da32cc11ee` | Solo pruebas: ramas de fallo del ejecutor del agente y autorización con scope en tokens/screenshots (técnico de sitio, dispositivo con proyecto/sitio y dispositivo client-level, 403 auditado). Eleva cobertura de archivos nuevos/modificados no generados a **82.9%** (787/949) y cobertura global a **39.1%**. |
 
-> El commit de documentación de S1 es posterior a `2ce3d83`; la verificación final se ejecutó
-> sobre el árbol de código de `2ce3d83` y la documentación solo actualiza docs/READMEs.
+> El commit `4db1fd6` solo modifica tests; el código de producción es el de `2722e8e` + `2ce3d83`.
+> La verificación de cierre de cobertura (2026-12-26) se ejecutó sobre `4db1fd6`; smoke, E2E S0/S1,
+> UI smoke, `govulncheck`, cross-builds y empaquetado no se re-ejecutaron en esa pasada porque no
+> hubo cambios de código de producción, dependencias ni scripts (evidencia vigente del 2026-12-23).
 
-## Comandos y resultados (código `2ce3d83`)
+## Comandos y resultados (código de producción `2ce3d83`; tests/cobertura `4db1fd6`)
 
 | Check | Comando | Resultado |
 |---|---|---|
@@ -36,8 +39,10 @@
 | E2E S0 (regresión) | `./scripts/e2e-s0.sh` | `PASS=12 FAIL=0` (incluye `ci-local.sh` verde; log local no versionado) |
 | E2E S1 | `./scripts/e2e-s1.sh` | `PASS=78 FAIL=0` (captura Xvfb+ffmpeg `tool=ffmpeg`, `bytes=1581`, `sha256=4e56bfddbdea6e0c95f2e3569d7888f191ec0936bac356d8a365068d43ec63d9`; log local no versionado) |
 | UI smoke | `NODE_PATH=… UI_BASE=http://127.0.0.1:18081 node scripts/ui-smoke.cjs` | `PASS=38 FAIL=0` (log local no versionado) |
-| Cobertura | `make test-cover` | OK; cobertura global `38.5%` (log local no versionado) |
-| Vulnerabilidades | `make vuln` (`govulncheck ./...`) | `No vulnerabilities found.` (log local no versionado) |
+| Validación final (2026-12-26) | `./scripts/validate.sh` | PASS: `gofmt`, `go vet` (incl. integration), OpenAPI, unit `17` paquetes `ok`, integration+contract `17` paquetes `ok`, login dev `samba_app` restaurado (log local no versionado) |
+| Cobertura global | `make test-cover` | OK; cobertura global `39.1%` (log local no versionado) |
+| Cobertura cambiada | `go test -tags=integration -p 1 -coverpkg=./internal/httpapi,./internal/store,./agent/... -coverprofile=… ./internal/httpapi ./internal/store ./agent/...` | **82.9%** (787/949) en los 8 archivos nuevos/modificados no generados (perfil local no versionado) |
+| Vulnerabilidades | `make vuln` (`govulncheck ./...`) | `No vulnerabilities found.` (log local no versionado; dependencias sin cambios desde `2ce3d83`) |
 | Cross build agente | `GOOS=linux GOARCH=amd64 go build ./agent/cmd/samba-agent` | OK |
 | Cross build agente | `GOOS=windows GOARCH=amd64 go build ./agent/cmd/samba-agent` y `go vet` Windows | OK |
 | systemd unit | `systemd-analyze verify` (con `ExecStart` ruta local del binario) | exit 0 |
@@ -46,19 +51,26 @@
 
 ## Cobertura (nota honesta)
 
-- `make test-cover` sobre todo el repo: **38.5%** de statements; el denominador incluye el
-  cliente OpenAPI generado (`pkg/openapiclient`, ~9k líneas, 0% en tests unitarios).
+- `make test-cover` sobre todo el repo (2026-12-26, `4db1fd6`): **39.1%** de statements; el
+  denominador incluye el cliente OpenAPI generado (`pkg/openapiclient`, ~9k líneas, 0% en tests
+  unitarios).
 - Cobertura cruzada de archivos nuevos/modificados no generados (medida con
-  `-coverpkg=./internal/httpapi,./internal/store,./agent/...` sobre los tests de esos paquetes):
-  **77.6%** (736/949 statements) — `store/screenshots.go` 91.7%, `store/devices.go` 84.0%,
-  `agent/config.go` 84.7%, `agent/client.go` 78.4%, `agent/commands.go` 74.2%,
-  `agent/executor.go` 73.1%, `httpapi/screenshot_handlers.go` 69.0%,
-  `httpapi/token_handlers.go` 64.1%. `agent/cmd/samba-agent/serviceArgs` 100% (el `main` y las
-  ramas de error 500/OS no son alcanzables en tests unitarios sin mocks de store/OS).
-- El umbral de ≥80% para código nuevo/modificado de `sprint-01-gate.md` §E **no se alcanza**
-  (77.6%); queda como P2 (`S1-DEBT-06`) y no se declara waiver. La cobertura mide el estado
-  local; no sustituye revisión independiente.
-- `govulncheck` no reporta vulnerabilidades conocidas en el grafo de dependencias al 2026-12-23.
+  `-coverpkg=./internal/httpapi,./internal/store,./agent/...` sobre los tests de esos paquetes,
+  2026-12-26, `4db1fd6`): **82.9%** (787/949 statements) — `store/screenshots.go` 91.7%
+  (44/48), `store/devices.go` 84.0% (199/237), `agent/config.go` 84.7% (72/85),
+  `agent/client.go` 78.4% (76/97), `agent/commands.go` 74.2% (121/163),
+  `agent/executor.go` 94.7% (162/171), `httpapi/screenshot_handlers.go` 76.2% (64/84),
+  `httpapi/token_handlers.go` 76.6% (49/64). `agent/cmd/samba-agent/serviceArgs` 100% (el `main`
+  y las ramas de error 500/OS no son alcanzables en tests unitarios sin mocks de store/OS).
+- El umbral de ≥80% para código nuevo/modificado de `sprint-01-gate.md` §E **se cumple**
+  (82.9% ≥ 80%); `S1-DEBT-06` se cierra localmente en `4db1fd6` sin waiver. Las pruebas añadidas
+  cubren las ramas de fallo del ejecutor del agente (timeout, salida ausente/vacía/oversize,
+  payload inválido, fallback `shutdown`) y autorización con scope de sitio (`tech-a`) en
+  rotación/revocación de token y descarga de screenshots (permitido en proyecto/sitio, `403`
+  auditado en dispositivo client-level). La cobertura mide el estado local; no sustituye
+  revisión independiente.
+- `govulncheck` no reporta vulnerabilidades conocidas en el grafo de dependencias al 2026-12-23
+  (sin cambios de dependencias en `4db1fd6`).
 
 ## Cobertura funcional por historia (local)
 
@@ -68,7 +80,9 @@
   `ttlSeconds` 300–31536000) y `POST /v1/devices/{deviceId}/tokens/revoke` (`revokedCount`),
   permiso `devices:write`, scope/cross-tenant (403 auditado `authz.denied`, 404 inexistente),
   auditoría `device.token.rotate`/`device.token.revoke`; integration verifica token viejo 401,
-  token nuevo 200, operator 403 y validaciones 400. Pendiente: UAT piloto y code review.
+  token nuevo 200, operator 403, validaciones 400, técnico de sitio permitido en dispositivo de
+  su proyecto/sitio y `403` auditado fuera de scope (dispositivo client-level). Pendiente: UAT
+  piloto y code review.
 - **US-006 (en progreso):** agente con enrolamiento, `state.json` `0600`, `journal.jsonl` `0600`
   sin token, heartbeat con `bootId`/uptime/versión/protocolo/capabilities, backoff+jitter,
   reanudación sin re-enrolar; configuración `--env-file`/`SAMBA_AGENT_ENV_FILE` con precedencia
@@ -90,7 +104,8 @@
   `delaySeconds`/`reason`; estado local `RUNNING`/`PRE_REBOOT`, reconciliación `SUCCEEDED`.
   E2E real: caso headless termina `FAILED` limpio (`attempts=1`) y caso Xvfb real captura con
   `tool=ffmpeg`, sube, descarga `GET /v1/screenshots/{id}` con `image/png`, SHA-256/bytes/PNG
-  coincidentes y journal `screenshot_uploaded`. Pendiente: broker Windows Session 1 (capability
+  coincidentes y journal `screenshot_uploaded`; integration cubre descarga permitida en
+  proyecto/sitio del técnico y `403` auditado en dispositivo client-level. Pendiente: broker Windows Session 1 (capability
   `screenshot=false` en Windows), Wayland real, reboot real en VM y UAT (`S1-DEBT-01/03/04`).
 - **US-009 (en progreso):** consola embebida `/admin/` (vanilla JS, CSP `default-src 'self'`,
   `img-src 'self' data:`, headers de seguridad, `sessionStorage`, login/MFA, filtros
@@ -131,14 +146,15 @@ NODE_PATH=/ruta/a/node_modules UI_BASE=http://127.0.0.1:18081 \
   (`S1-DEBT-04`).
 - Code review por alguien distinto del implementador y aprobaciones PO/Tech Lead/QA.
 - Deploy en staging y evidencia de rollback.
-- Cobertura de código nuevo/modificado ≥80% o umbral acordado (`S1-DEBT-06`: 77.6% local) y
-  revisión independiente de seguridad.
+- Revisión independiente de seguridad (la cobertura ya cumple: `82.9%` ≥ 80%, `S1-DEBT-06`
+  cerrado localmente en `4db1fd6`; `govulncheck` verde sin vulnerabilidades).
 
 ## Notas
 
-- Los logs crudos de esta ejecución quedaron en `/tmp/opencode/final-*.log` del entorno local y
-  no se versionan (`*.log` está en `.gitignore`, igual que en S0); esta tabla y los comandos
-  indicados son la evidencia canónica versionada.
+- Los logs crudos de esta ejecución quedaron en `/tmp/opencode/final-*.log` y el perfil de
+  cobertura cruzada en `/tmp/opencode/s1-cover-cross-after.out` del entorno local; no se versionan
+  (`*.log` está en `.gitignore`, igual que en S0); esta tabla y los comandos indicados son la
+  evidencia canónica versionada.
 - `smoke.sh` se ajustó para no asumir un único dispositivo en el tenant A (los E2E enrolan
   dispositivos reales en la DB dev) y verificar en su lugar la presencia del dispositivo seed y
   el aislamiento de tenant.

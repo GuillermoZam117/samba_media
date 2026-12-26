@@ -28,12 +28,12 @@
 
 ## 2. Evidencia local previa (prechecks, no UAT)
 
-Ejecutado el 2026-12-23 sobre el árbol de código `2ce3d83` / `2722e8e` (detalle en [evidence/sprint-01/RESULTS.md](../evidence/sprint-01/RESULTS.md)):
+Ejecutado el 2026-12-23 sobre el árbol de código `2ce3d83` / `2722e8e`, con actualización de tests/cobertura el 2026-12-26 en `4db1fd6` (detalle en [evidence/sprint-01/RESULTS.md](../evidence/sprint-01/RESULTS.md)):
 
 - `scripts/e2e-s1.sh`: `PASS=78 FAIL=0` — enrolamiento one-time, agente real, reinicio con estado persistido, comando firmado/idempotente, auditoría, rotación/revocación de token y captura X11 real local con Xvfb+ffmpeg: subida `POST /v1/screenshots`, descarga autenticada `GET /v1/screenshots/{id}`, verificación de PNG/SHA-256/bytes y journal `screenshot_uploaded`; el caso headless termina `FAILED` limpio.
 - `scripts/ui-smoke.cjs`: `PASS=38 FAIL=0` — login/MFA, lista/detalle, filtros, consola de comando, auditoría, cancelación y render de captura como data URL PNG con Chrome headless.
 - `scripts/e2e-s0.sh`: `PASS=12 FAIL=0`; `scripts/smoke.sh`: `PASS=28 FAIL=0`.
-- Unit `go test -count=1 ./...`: `17` paquetes `ok`; integration/contract contra PostgreSQL 16 real: `17` paquetes `ok`; OpenAPI 35 paths/60 schemas; `govulncheck` sin vulnerabilidades; cobertura 38.5% global / 77.6% en código nuevo/modificado.
+- Unit `go test -count=1 ./...`: `17` paquetes `ok`; integration/contract contra PostgreSQL 16 real: `17` paquetes `ok`; OpenAPI 35 paths/60 schemas; `govulncheck` sin vulnerabilidades; cobertura 39.1% global / 82.9% en código nuevo/modificado (umbral ≥80% cumplido; incluye pruebas de scope de sitio en tokens/screenshots).
 - Empaquetado de servicio Linux (systemd endurecido + polkit + scripts) y Windows Service/scripts PowerShell verificado localmente (`systemd-analyze verify`, `bash -n`, parser PowerShell, cross-build/vet Windows); instalación real en VM pendiente.
 
 Estos prechecks no cubren equipos piloto reales Windows/Linux, servicio instalado y en operación en VM, captura Windows Session 1, Wayland real, reboot real en VM, desconexión de red física ni firma PO/cliente; por tanto **la UAT sigue NO EJECUTADA / SIN FIRMA**.

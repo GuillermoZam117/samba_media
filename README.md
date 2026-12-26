@@ -49,8 +49,8 @@ menú digital), agente de sistema operativo y kiosco satélite de SambaPOS.
   aprobar el gate de S1.
 - **Pendiente:** `player/` sigue como placeholder (S4); la consola `admin/` ya es funcional
   para S1. Quedan pendientes de S1 la instalación/operación del servicio del agente en VM,
-  broker Windows Session 1, Wayland/reboot reales en VM, cobertura ≥80% en código nuevo,
-  UAT de piloto firmada, code review/aprobaciones y staging.
+  broker Windows Session 1, Wayland/reboot reales en VM, UAT de piloto firmada,
+  code review/aprobaciones y staging (la cobertura ya cumple: 82.9% en código nuevo/modificado).
 - **Nota:** [`docs/delivery/AUDIT_REPORT.md`](docs/delivery/AUDIT_REPORT.md) es la
   auditoría histórica del 2026-12-20; el estado vigente está en los gates de cada sprint.
 
@@ -213,11 +213,12 @@ Solo para dev/demo/UAT. El seed se niega a ejecutarse con `APP_ENV=production`.
 > final la contraseña dev de `samba_app`; si ejecutas `make test-integration` por separado,
 > ejecuta `make migrate` antes de `make api` o `make smoke`.
 >
-> Evidencia S1 local (2026-12-23, commits de código `2722e8e` + `2ce3d83`): OpenAPI 35
-> paths/60 schemas, 17 paquetes unit `ok`, 17 paquetes integration/contract `ok`, smoke
-> `28/28`, E2E S0 `12/12`, E2E S1 `78/78` (captura X11 real incluida), UI smoke `38/38`,
-> builds Linux/Windows del agente OK, `govulncheck` sin vulnerabilidades, cobertura 38.5%
-> global / 77.6% en código nuevo/modificado. Detalle y pendientes en
+> Evidencia S1 local (2026-12-23, commits de código `2722e8e` + `2ce3d83`; tests/cobertura
+> `4db1fd6`, 2026-12-26): OpenAPI 35 paths/60 schemas, 17 paquetes unit `ok`, 17 paquetes
+> integration/contract `ok`, smoke `28/28`, E2E S0 `12/12`, E2E S1 `78/78` (captura X11 real
+> incluida), UI smoke `38/38`, builds Linux/Windows del agente OK, `govulncheck` sin
+> vulnerabilidades, cobertura 39.1% global / 82.9% en código nuevo/modificado (umbral ≥80%
+> cumplido). Detalle y pendientes en
 > [`docs/delivery/evidence/sprint-01/RESULTS.md`](docs/delivery/evidence/sprint-01/RESULTS.md).
 
 ## Documentación

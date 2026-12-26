@@ -10,7 +10,7 @@
 - **UAT:** [uat/sprint-01.md](../../uat/sprint-01.md)
 - **Evidencia canónica:** [evidence/sprint-01/RESULTS.md](../../evidence/sprint-01/RESULTS.md)
 - **Commits de código verificados:** `2722e8e` (capturas + ciclo de tokens) y `2ce3d83`
-  (servicio/empaquetado + tooling) en `main`, 2026-12-23
+  (servicio/empaquetado + tooling) en `main`, 2026-12-23; `4db1fd6` solo tests/cobertura, 2026-12-26
 
 ## 1. Resumen por set
 
@@ -45,15 +45,15 @@
 | INT-S1-007-02 | [US-007](../../user-stories/US-007.md) | integration | Comando vencido o cancelado no se despacha y queda auditado. | PASS | `TestIntegrationCommandExpiryCancelAndConcurrentClaim` (vencido no despachado, `EXPIRED` + auditoría `command.expired`; cancelado no despachado; cancelar terminal `409`) |
 | E2E-S1-007-01 | [US-007](../../user-stories/US-007.md) | e2e | Operador envía screenshot firmado, el agente lo ejecuta, el resultado aparece en el panel y en auditoría. | PASS (local) | `scripts/e2e-s1.sh` (`PASS=78 FAIL=0`): firma `dev-1`, replay idempotente, agente real con headless `FAILED` limpio y con Xvfb+ffmpeg `SUCCEEDED` + PNG subido/descargado/verificado, auditoría completa; `scripts/ui-smoke.cjs` (`PASS=38 FAIL=0`) muestra captura autenticada; falta piloto real/Windows |
 | SMK-S1-008-01 | [US-008](../../user-stories/US-008.md) | smoke | Screenshot en VM Windows con sesión y en Linux X11 devuelve imagen válida. | PARCIAL | Linux X11 real local con `Xvfb` + `ffmpeg -f x11grab`: `scripts/e2e-s1.sh` E2E-S1-008/009 `SUCCEEDED` (`tool=ffmpeg`), PNG mágico `89504e470d0a1a0a`, bytes y SHA-256 verificados contra metadata, descarga `image/png` OK; pendiente VM Windows/Session 1 (broker `S1-DEBT-01`) y VM Linux/Wayland (`S1-DEBT-03`) |
-| UNIT-S1-008-01 | [US-008](../../user-stories/US-008.md) | unit | Detección de capability screenshot/reboot y validación de parámetros. | PASS | `TestCapabilitiesReportOnlyImplementedCommands`, `agent/internal/agent/executor_test.go` (headless/Wayland/X11 con fallback ffmpeg/PNG inválido/reboot Linux/Windows/payload inválido), `commands_test.go` (`UploadScreenshot` y metadata) |
-| INT-S1-008-01 | [US-008](../../user-stories/US-008.md) | integration | Comando screenshot sin display devuelve FAILED con error claro y no deja el comando colgado. | PASS | `scripts/e2e-s1.sh` agente real headless: comando termina `FAILED`, `attempts=1`, `errorText` menciona `screenshot`, agente sigue activo; `screenshots_integration_test.go`: upload/descarga PNG, commandId, validaciones, 413 oversize, cross-tenant 403 auditado, missing 404; `TestScreenshotHeadlessFailsClean` |
+| UNIT-S1-008-01 | [US-008](../../user-stories/US-008.md) | unit | Detección de capability screenshot/reboot y validación de parámetros. | PASS | `TestCapabilitiesReportOnlyImplementedCommands`, `agent/internal/agent/executor_test.go` (headless/Wayland/X11 con fallback ffmpeg/PNG inválido/reboot Linux/Windows/payload inválido, timeout, salida ausente/vacía/oversize, fallback `shutdown`), `commands_test.go` (`UploadScreenshot` y metadata) |
+| INT-S1-008-01 | [US-008](../../user-stories/US-008.md) | integration | Comando screenshot sin display devuelve FAILED con error claro y no deja el comando colgado. | PASS | `scripts/e2e-s1.sh` agente real headless: comando termina `FAILED`, `attempts=1`, `errorText` menciona `screenshot`, agente sigue activo; `screenshots_integration_test.go`: upload/descarga PNG, commandId, validaciones, 413 oversize, cross-tenant 403 auditado, missing 404, scope de sitio (200 en proyecto/sitio, 403 auditado en client-level); `TestScreenshotHeadlessFailsClean` |
 | E2E-S1-008-01 | [US-008](../../user-stories/US-008.md) | e2e | Reboot en VM: comando pasa a RUNNING, dispositivo queda offline y al volver reporta SUCCEEDED/VERIFIED. | NO EJECUTADO | Reboot real en VM no ejecutado; cubierto con comandos inyectados en `TestRebootLinuxDelayAndImmediate`, `TestRebootWindowsAndFailure` y `TestAgentRebootPersistsPreRebootAndReconcilesAfterBoot` |
 | SMK-S1-009-01 | [US-009](../../user-stories/US-009.md) | smoke | Login, abrir lista de dispositivos y ver el dispositivo del piloto en estado online. | PASS (local) | `scripts/ui-smoke.cjs` `PASS=38 FAIL=0` (login, lista, filtros, detalle, captura); `scripts/e2e-s1.sh` dispositivo real `online` en lista/detalle API. Piloto real pendiente de UAT |
 | UNIT-S1-009-01 | [US-009](../../user-stories/US-009.md) | unit | Cálculo de estado con umbrales normal/crítico e histéresis. | PASS | `internal/liveness/liveness_test.go`, `internal/config/config_test.go` |
-| INT-S1-009-01 | [US-009](../../user-stories/US-009.md) | integration | Heartbeat actualiza last_seen; al dejar de recibir pasa a stale y luego offline según configuración. | PASS | `TestIntegrationSweepDeviceLivenessAcrossTenants`, `TestIntegrationDeviceListFiltersPaginationAndValidation` (filtros/paginación/validación 400), `tokens_integration_test.go` (rotación/revocación/auditoría/cross-tenant) |
+| INT-S1-009-01 | [US-009](../../user-stories/US-009.md) | integration | Heartbeat actualiza last_seen; al dejar de recibir pasa a stale y luego offline según configuración. | PASS | `TestIntegrationSweepDeviceLivenessAcrossTenants`, `TestIntegrationDeviceListFiltersPaginationAndValidation` (filtros/paginación/validación 400), `tokens_integration_test.go` (rotación/revocación/auditoría/cross-tenant/scope por proyecto-sitio) |
 | E2E-S1-009-01 | [US-009](../../user-stories/US-009.md) | e2e | Flujo operador: login → dispositivo → detalle → enviar screenshot → ver resultado y auditoría. | PARCIAL | `scripts/ui-smoke.cjs` cubre login → lista → detalle → envío screenshot (QUEUED) → auditoría → cancelación y render de captura como data URL PNG; `scripts/e2e-s1.sh` cubre dispositivo real → comando screenshot Xvfb → resultado `SUCCEEDED` + subida/descarga + auditoría. Falta flujo completo en navegador con captura de agente real y piloto 1–2 equipos |
 
-## 3. Ejecución y evidencia (commits `2722e8e` + `2ce3d83`, 2026-12-23)
+## 3. Ejecución y evidencia (commits `2722e8e` + `2ce3d83`, 2026-12-23; tests/cobertura `4db1fd6`, 2026-12-26)
 
 | Set / check | Comando | Commit | Entorno | Resultado | Conteo |
 |---|---|---|---|---|---|
@@ -67,7 +67,7 @@
 | UI smoke (opcional) | `scripts/ui-smoke.cjs` (Chromium headless vía Playwright) | `2ce3d83` | API local `127.0.0.1:18081` + Chrome 158 | PASS | `PASS=38 FAIL=0` |
 | Cross build/vet | `GOOS=linux/windows GOARCH=amd64 go build ./agent/cmd/samba-agent` + `go vet` Windows | `2ce3d83` | Linux local | PASS | 2/2 binarios, vet Windows OK |
 | Empaquetado | `systemd-analyze verify` (ruta local) + `bash -n` + parser PowerShell | `2ce3d83` | Linux local | PASS | unit OK, scripts OK |
-| Cobertura | `make test-cover` + medición cruzada de archivos modificados | `2ce3d83` | Linux local + PostgreSQL | PASS (medida) | global `38.5%`; archivos nuevos/modificados no generados `77.6%` (736/949); umbral ≥80% no alcanzado |
+| Cobertura | `make test-cover` + medición cruzada de archivos modificados | `4db1fd6` | Linux local + PostgreSQL | PASS (umbral) | global `39.1%`; archivos nuevos/modificados no generados `82.9%` (787/949); umbral ≥80% alcanzado |
 | Vulnerabilidades | `make vuln` (`govulncheck ./...`) | `2ce3d83` | Linux local | PASS | `No vulnerabilities found.` |
 
 Logs reproducibles en [`evidence/sprint-01/`](../../evidence/sprint-01/RESULTS.md).
@@ -76,9 +76,10 @@ Logs reproducibles en [`evidence/sprint-01/`](../../evidence/sprint-01/RESULTS.m
 
 - [ ] Smoke 100% verde en el entorno objetivo: automatización local verde (`smoke.sh` 28/28),
       pero faltan smoke en VM Windows/Linux con servicio instalado y captura Windows/Wayland real.
-- [ ] Unit 100% verde; cobertura de código nuevo/modificado ≥ 80% o umbral acordado: unit verde
-      (`17` paquetes) y cobertura medida (`38.5%` global con cliente generado; `77.6%` en
-      archivos nuevos/modificados no generados); **no alcanza 80%** — `S1-DEBT-06` abierto.
+- [x] Unit 100% verde; cobertura de código nuevo/modificado ≥ 80% o umbral acordado: unit verde
+      (`17` paquetes); cobertura medida en `4db1fd6` (`39.1%` global con cliente generado;
+      **`82.9%`** — 787/949 — en archivos nuevos/modificados no generados); umbral ≥80% alcanzado
+      y `S1-DEBT-06` cerrado localmente.
 - [x] Integration 100% verde contra PostgreSQL real, sin mocks de DB en rutas críticas.
 - [ ] E2E de flujos críticos verde con evidencia: automatizado local verde (`e2e-s1.sh` 78/78
       con captura X11 real, `e2e-s0.sh` 12/12, UI `38/38`); faltan reboot real en VM,
@@ -108,18 +109,18 @@ Logs reproducibles en [`evidence/sprint-01/`](../../evidence/sprint-01/RESULTS.m
 | S1-DEBT-03 | P1 (parcial) | Captura X11 real local con Xvfb+ffmpeg, subida `POST /v1/screenshots` (RLS, SHA-256, 25 MiB), descarga autenticada `GET /v1/screenshots/{id}` y render en consola implementados y verdes en `2722e8e` (`e2e-s1` 78/78, UI 38/38). Pendientes: reboot real en VM, Wayland real y flujo navegador con captura de agente real. | Bloquea AC de US-008 / E2E-008 y cierre de US-009 hasta VM/Wayland real. | Agent + Backend |
 | S1-DEBT-04 | P1 | UAT en 1–2 equipos piloto sin ejecutar ni firmar; 10/10 casos pendientes. | Bloquea gate S1. | PO/QA |
 | S1-DEBT-05 | P2 (resuelto localmente) | Rotación/revocación de token de dispositivo implementada en `2722e8e` (`POST /v1/devices/{deviceId}/tokens/rotate\|revoke`, scope, cross-tenant auditado, integración verde). Pendiente code review/UAT como parte de US-005. | Ya no bloquea alcance funcional local; se cierra con revisión y UAT. | Backend |
-| S1-DEBT-06 | P2 (parcial) | Cobertura medida: `38.5%` global (incluye cliente OpenAPI generado) y `77.6%` (736/949) en archivos nuevos/modificados no generados; **no alcanza el umbral ≥80%**. `make vuln`/`govulncheck` ejecutado sin vulnerabilidades conocidas (2026-12-23). | Deuda de calidad abierta para cierre de gate (umbral de cobertura); escaneo CVE al día. | QA/Security |
+| S1-DEBT-06 | P2 (resuelto localmente) | Cobertura medida en `4db1fd6`: `39.1%` global (incluye cliente OpenAPI generado) y **`82.9%`** (787/949) en archivos nuevos/modificados no generados, sobre el umbral ≥80%, con pruebas de fallos del ejecutor y autorización por scope. `make vuln`/`govulncheck` sin vulnerabilidades conocidas (2026-12-23; dependencias sin cambios). | Ya no bloquea por umbral de cobertura; se cierra con revisión independiente como parte del gate. | QA/Security |
 
 No se declara "sin defectos": los pendientes P1 anteriores bloquean el cierre del gate.
 
 ## 6. Conclusión para el gate
 
-- Automatización local S1 en verde tras `2722e8e` + `2ce3d83`: `unit` (17 paquetes `ok`),
-  `integration/contract` (17 paquetes `ok`), OpenAPI 35 paths/60 schemas, `smoke` 28/28,
-  `e2e-s1` 78/78 (incluye captura Xvfb+ffmpeg y subida/descarga PNG), `e2e-s0` 12/12,
-  UI smoke 38/38, cross builds Linux/Windows, `systemd-analyze verify`, sintaxis de scripts
-  Bash/PowerShell, `govulncheck` sin vulnerabilidades y cobertura medida (38.5% global; 77.6%
-  en código nuevo/modificado).
+- Automatización local S1 en verde tras `2722e8e` + `2ce3d83` (y tests/cobertura `4db1fd6`):
+  `unit` (17 paquetes `ok`), `integration/contract` (17 paquetes `ok`), OpenAPI 35 paths/60
+  schemas, `smoke` 28/28, `e2e-s1` 78/78 (incluye captura Xvfb+ffmpeg y subida/descarga PNG),
+  `e2e-s0` 12/12, UI smoke 38/38, cross builds Linux/Windows, `systemd-analyze verify`, sintaxis
+  de scripts Bash/PowerShell, `govulncheck` sin vulnerabilidades y cobertura medida (39.1%
+  global; 82.9% en código nuevo/modificado, umbral ≥80% cumplido).
 - Persisten pruebas reales VM/Windows/Session 1, servicio instalado y en operación, reboot real
   en VM, Wayland real, UAT de piloto firmada, code review y aprobaciones.
 - **Resultado:** **PARCIAL — GATE S1 NO APROBADO.** Ninguna historia de S1 se marca `Done` y no

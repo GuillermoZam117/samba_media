@@ -37,10 +37,11 @@
   S1: `gofmt`/`go vet` OK, OpenAPI 3.1.0 con 35 paths/60 schemas sin cambios incompatibles,
   17 paquetes unit/integration `ok`, smoke `28/28`, E2E S0 `12/12`, E2E S1 `78/78`, UI smoke
   `38/38`, builds cruzados Linux/Windows OK, `govulncheck` sin vulnerabilidades, cobertura
-  38.5% global / 77.6% en código nuevo/modificado.
+  39.1% global / 82.9% en código nuevo/modificado (umbral ≥80% cumplido; tests/cobertura en
+  `4db1fd6`).
 - Pendiente para cerrar S1: broker Windows Session 1, instalación/operación del servicio en
-  VMs, captura Windows/Wayland real, reboot real en VM, cobertura ≥80% en código nuevo,
-  UAT de piloto firmada, code review/aprobaciones y staging.
+  VMs, captura Windows/Wayland real, reboot real en VM, UAT de piloto firmada,
+  code review/aprobaciones y staging.
 
 ## [0.1.0] — Sprint S0 cerrado (2026-12-22)
 
