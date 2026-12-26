@@ -5,6 +5,15 @@
 - **Regla aplicada:** `AGENTS.md` §1, `docs/delivery/README.md`, `docs/delivery/SPRINT_GATE_CHECKLIST.md`.
 - **Naturaleza de esta auditoría:** auditoría documental de solo lectura sobre el estado del repositorio; no sustituye las firmas humanas de PO, Tech Lead, QA ni Seguridad/Ops.
 
+> **Nota de estado vigente (2026-12-23):** esta auditoría refleja la foto histórica del
+> 2026-12-20. Desde entonces, **S0 fue aprobado el 2026-12-22** (aprobación explícita del
+> sponsor/owner, equipo unipersonal; US-001..US-004 `Done`, ver
+> [sprint-00-gate.md](sprints/sprint-00-gate.md)) y **S1 está EN CURSO — NO APROBADO**
+> (US-005..US-009 en progreso, 0 `Done`; evidencia local en
+> [evidence/sprint-01/RESULTS.md](evidence/sprint-01/RESULTS.md), checklist en
+> [sprint-01-gate.md](sprints/sprint-01-gate.md)). **S2–S8 siguen no iniciados** y bloqueados
+> hasta aprobar el gate S1. Lo siguiente es histórico y no debe leerse como estado actual.
+
 ## 1. Veredicto ejecutivo
 
 **Backlog:** completo y trazable (9 sprints, 36 historias, 10 épicas, 100% de FR/NFR cubiertos, capacidades verificadas, dependencias hacia atrás).

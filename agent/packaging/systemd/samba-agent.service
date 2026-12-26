@@ -1,0 +1,37 @@
+[Unit]
+Description=Samba Media Agent
+Documentation=https://github.com/sambamedia/samba-media
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=samba-agent
+Group=samba-agent
+EnvironmentFile=/etc/samba-media/agent.env
+ExecStart=/usr/local/bin/samba-agent
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+
+# Hardening (least privilege; only CAP_SYS_BOOT is kept so the allowlisted
+# reboot command can schedule a restart when running as a system service).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=CAP_SYS_BOOT
+AmbientCapabilities=CAP_SYS_BOOT
+ReadWritePaths=/var/lib/samba-agent
+
+[Install]
+WantedBy=multi-user.target

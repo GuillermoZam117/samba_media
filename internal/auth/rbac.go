@@ -28,6 +28,8 @@ const (
 	PermDevicesRead      = "devices:read"
 	PermDevicesWrite     = "devices:write"
 	PermEnrollmentsWrite = "enrollments:write"
+	PermCommandsRead     = "commands:read"
+	PermCommandsWrite    = "commands:write"
 	PermUsersRead        = "users:read"
 	PermUsersWrite       = "users:write"
 	PermAuditRead        = "audit:read"
@@ -39,18 +41,19 @@ var allPermissions = []string{
 	PermSitesRead, PermSitesWrite,
 	PermDevicesRead, PermDevicesWrite,
 	PermEnrollmentsWrite,
+	PermCommandsRead, PermCommandsWrite,
 	PermUsersRead, PermUsersWrite,
 	PermAuditRead,
 }
 
 var rolePermissions = map[string][]string{
 	RoleSuperadmin:   allPermissions,
-	RoleClientAdmin:  {PermClientsRead, PermProjectsRead, PermProjectsWrite, PermSitesRead, PermSitesWrite, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermUsersRead, PermUsersWrite, PermAuditRead},
-	RoleProjectAdmin: {PermProjectsRead, PermSitesRead, PermSitesWrite, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermUsersRead, PermAuditRead},
-	RoleSiteAdmin:    {PermProjectsRead, PermSitesRead, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermAuditRead},
-	RoleOperator:     {PermProjectsRead, PermSitesRead, PermDevicesRead, PermEnrollmentsWrite},
-	RoleTechnician:   {PermProjectsRead, PermSitesRead, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite},
-	RoleAuditor:      {PermProjectsRead, PermSitesRead, PermDevicesRead, PermUsersRead, PermAuditRead},
+	RoleClientAdmin:  {PermClientsRead, PermProjectsRead, PermProjectsWrite, PermSitesRead, PermSitesWrite, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermCommandsRead, PermCommandsWrite, PermUsersRead, PermUsersWrite, PermAuditRead},
+	RoleProjectAdmin: {PermProjectsRead, PermSitesRead, PermSitesWrite, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermCommandsRead, PermCommandsWrite, PermUsersRead, PermAuditRead},
+	RoleSiteAdmin:    {PermProjectsRead, PermSitesRead, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermCommandsRead, PermCommandsWrite, PermAuditRead},
+	RoleOperator:     {PermProjectsRead, PermSitesRead, PermDevicesRead, PermEnrollmentsWrite, PermCommandsRead, PermCommandsWrite},
+	RoleTechnician:   {PermProjectsRead, PermSitesRead, PermDevicesRead, PermDevicesWrite, PermEnrollmentsWrite, PermCommandsRead, PermCommandsWrite},
+	RoleAuditor:      {PermProjectsRead, PermSitesRead, PermDevicesRead, PermCommandsRead, PermUsersRead, PermAuditRead},
 }
 
 // RoleOrder is used to pick a display role when a user has multiple memberships.

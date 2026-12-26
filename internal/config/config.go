@@ -23,6 +23,14 @@ type Config struct {
 	LoginRateWindow time.Duration
 	ShutdownTimeout time.Duration
 	RequireAdminMFA bool
+
+	DeviceStaleAfter    time.Duration
+	DeviceOfflineAfter  time.Duration
+	DeviceHysteresis    time.Duration
+	DeviceSweepInterval time.Duration
+
+	CommandKeyID      string
+	CommandSigningKey string
 }
 
 // Defaults used when environment variables are not set.
@@ -35,6 +43,11 @@ const (
 	DefaultLoginRateWindow = time.Minute
 	DefaultShutdownTimeout = 10 * time.Second
 	MinJWTSecretLen        = 32
+
+	DefaultDeviceStaleAfter    = 2 * time.Minute
+	DefaultDeviceOfflineAfter  = 10 * time.Minute
+	DefaultDeviceHysteresis    = 5 * time.Second
+	DefaultDeviceSweepInterval = 30 * time.Second
 )
 
 // Load reads configuration from environment variables.
@@ -55,11 +68,13 @@ func LoadFrom(lookup func(string) (string, bool)) (*Config, error) {
 	}
 
 	cfg := &Config{
-		Env:             get("APP_ENV", "development"),
-		HTTPAddr:        get("HTTP_ADDR", DefaultHTTPAddr),
-		DatabaseURL:     get("DATABASE_URL", ""),
-		JWTSigningKey:   get("JWT_SIGNING_KEY", ""),
-		RequireAdminMFA: true,
+		Env:               get("APP_ENV", "development"),
+		HTTPAddr:          get("HTTP_ADDR", DefaultHTTPAddr),
+		DatabaseURL:       get("DATABASE_URL", ""),
+		JWTSigningKey:     get("JWT_SIGNING_KEY", ""),
+		RequireAdminMFA:   true,
+		CommandKeyID:      get("COMMAND_KEY_ID", "dev-1"),
+		CommandSigningKey: get("COMMAND_SIGNING_KEY", ""),
 	}
 
 	var err error
@@ -76,6 +91,18 @@ func LoadFrom(lookup func(string) (string, bool)) (*Config, error) {
 		return nil, err
 	}
 	if cfg.ShutdownTimeout, err = durationFrom(get, "SHUTDOWN_TIMEOUT", DefaultShutdownTimeout); err != nil {
+		return nil, err
+	}
+	if cfg.DeviceStaleAfter, err = durationFrom(get, "DEVICE_STALE_AFTER", DefaultDeviceStaleAfter); err != nil {
+		return nil, err
+	}
+	if cfg.DeviceOfflineAfter, err = durationFrom(get, "DEVICE_OFFLINE_AFTER", DefaultDeviceOfflineAfter); err != nil {
+		return nil, err
+	}
+	if cfg.DeviceHysteresis, err = durationFrom(get, "DEVICE_HYSTERESIS", DefaultDeviceHysteresis); err != nil {
+		return nil, err
+	}
+	if cfg.DeviceSweepInterval, err = durationFrom(get, "DEVICE_SWEEP_INTERVAL", DefaultDeviceSweepInterval); err != nil {
 		return nil, err
 	}
 	if cfg.LoginRateLimit, err = intFrom(get, "LOGIN_RATE_LIMIT", DefaultLoginRateLimit); err != nil {
@@ -117,6 +144,21 @@ func (c *Config) Validate() error {
 	}
 	if c.ShutdownTimeout <= 0 {
 		return errors.New("config: SHUTDOWN_TIMEOUT must be positive")
+	}
+	if c.DeviceStaleAfter <= 0 || c.DeviceOfflineAfter <= 0 || c.DeviceOfflineAfter <= c.DeviceStaleAfter {
+		return errors.New("config: DEVICE_OFFLINE_AFTER must be greater than DEVICE_STALE_AFTER and both positive")
+	}
+	if c.DeviceHysteresis < 0 || c.DeviceHysteresis >= c.DeviceOfflineAfter-c.DeviceStaleAfter {
+		return errors.New("config: DEVICE_HYSTERESIS must be >= 0 and smaller than offline-stale window")
+	}
+	if c.DeviceSweepInterval <= 0 {
+		return errors.New("config: DEVICE_SWEEP_INTERVAL must be positive")
+	}
+	if strings.TrimSpace(c.CommandKeyID) == "" {
+		return errors.New("config: COMMAND_KEY_ID is required")
+	}
+	if strings.EqualFold(c.Env, "production") && strings.TrimSpace(c.CommandSigningKey) == "" {
+		return errors.New("config: COMMAND_SIGNING_KEY is required in production")
 	}
 	return nil
 }

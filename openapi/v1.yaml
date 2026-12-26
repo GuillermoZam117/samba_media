@@ -149,6 +149,154 @@ paths:
           description: Revision obsoleta o conflicto de estado
         '423':
           $ref: '#/components/responses/Locked'
+  /commands:
+    get:
+      operationId: listCommands
+      summary: Listar comandos del cliente activo
+      security:
+      - adminBearer: []
+      parameters:
+      - in: query
+        name: deviceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Comandos visibles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createCommand
+      summary: Crear, firmar y encolar comando
+      security:
+      - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommandRequest'
+      responses:
+        '201':
+          description: Comando encolado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '200':
+          description: Comando duplicado por idempotencia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /commands/{commandId}:
+    get:
+      operationId: getCommand
+      summary: Obtener estado y resultado de comando
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: commandId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Comando
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /commands/{commandId}/audit:
+    get:
+      operationId: getCommandAudit
+      summary: Obtener eventos de auditoría de un comando visible
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: commandId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Eventos de auditoría del comando en orden cronológico
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandAuditList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /commands/{commandId}/cancel:
+    post:
+      operationId: cancelCommand
+      summary: Cancelar comando no terminal
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: commandId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Comando cancelado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /commands/{commandId}/ack:
     post:
       summary: ACK de comando (en curso)
@@ -195,9 +343,18 @@ paths:
           $ref: '#/components/responses/Locked'
   /screenshots:
     post:
+      operationId: uploadScreenshot
       summary: Subir resultado de screenshot
       security:
       - deviceBearer: []
+      parameters:
+      - in: query
+        name: commandId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Comando screenshot al que se asocia la captura (debe pertenecer al dispositivo autenticado).
       requestBody:
         required: true
         content:
@@ -220,6 +377,50 @@ paths:
                     type: string
                   sha256:
                     type: string
+                  bytes:
+                    type: integer
+                    minimum: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Captura demasiado grande (máximo 25 MiB)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /screenshots/{screenshotId}:
+    get:
+      operationId: getScreenshot
+      summary: Descargar captura PNG de un dispositivo visible
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: screenshotId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Imagen PNG
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /content/manifest:
     get:
       summary: Obtener manifiesto/paquete efectivo
@@ -651,9 +852,43 @@ paths:
   /devices:
     get:
       operationId: listDevices
-      summary: Listar dispositivos del cliente activo
+      summary: Listar dispositivos del cliente activo (paginado y filtrable)
       security:
       - adminBearer: []
+      parameters:
+      - in: query
+        name: status
+        required: false
+        description: Filtra por estado (unassigned, online, stale, offline, retired).
+        schema:
+          type: string
+      - in: query
+        name: projectId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: siteId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+      - in: query
+        name: offset
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
       responses:
         '200':
           description: Dispositivos visibles
@@ -661,6 +896,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeviceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -713,6 +950,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /devices/{deviceId}/tokens/rotate:
+    post:
+      operationId: rotateDeviceToken
+      summary: Rotar token de dispositivo (revoca tokens activos y emite uno nuevo)
+      description: 'Revoca todos los tokens activos del dispositivo y emite uno nuevo que solo se devuelve en esta respuesta.
+        El dispositivo debe actualizar su token antes del siguiente heartbeat; el token anterior deja de ser válido de inmediato.
+
+        '
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: deviceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RotateDeviceTokenRequest'
+      responses:
+        '200':
+          description: Token nuevo emitido (se devuelve una sola vez)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceTokenRotation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /devices/{deviceId}/tokens/revoke:
+    post:
+      operationId: revokeDeviceTokens
+      summary: Revocar tokens activos de dispositivo
+      security:
+      - adminBearer: []
+      parameters:
+      - in: path
+        name: deviceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Tokens activos revocados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceTokenRevocation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -978,6 +1281,9 @@ components:
         deviceId:
           type: string
           format: uuid
+        tenantId:
+          type: string
+          format: uuid
         token:
           type: string
         profileId:
@@ -1066,6 +1372,12 @@ components:
               commandId:
                 type: string
                 format: uuid
+              deviceId:
+                type: string
+                format: uuid
+              tenantId:
+                type: string
+                format: uuid
               type:
                 type: string
               payload:
@@ -1074,6 +1386,15 @@ components:
               expiresAt:
                 type: string
                 format: date-time
+              issuedAt:
+                type: string
+                format: date-time
+              nonce:
+                type: string
+              signature:
+                type: string
+              keyId:
+                type: string
         manifestUrl:
           type: string
         agentUpdate:
@@ -1092,6 +1413,207 @@ components:
           - maintenance
       required:
       - acknowledged
+    CreateCommandRequest:
+      type: object
+      required:
+      - type
+      - deviceId
+      properties:
+        type:
+          type: string
+          enum:
+          - screenshot
+          - reboot
+        deviceId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: true
+        ttlSeconds:
+          type: integer
+          minimum: 1
+          maximum: 3600
+          default: 300
+        idempotencyKey:
+          type: string
+          maxLength: 200
+    CommandResponse:
+      type: object
+      required:
+      - command
+      - duplicate
+      properties:
+        command:
+          $ref: '#/components/schemas/Command'
+        duplicate:
+          type: boolean
+    Command:
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - targets
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - screenshot
+          - reboot
+        payload:
+          type: object
+          additionalProperties: true
+        signature:
+          type: string
+        keyId:
+          type: string
+        status:
+          type: string
+          enum:
+          - CREATED
+          - VALIDATED
+          - SIGNED
+          - QUEUED
+          - DISPATCHED
+          - ACKED
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - EXPIRED
+          - CANCELLED
+          - VERIFIED
+        nonce:
+          type: string
+        idempotencyKey:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        issuedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommandTarget'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommandResultRecord'
+    CommandTarget:
+      type: object
+      required:
+      - deviceId
+      - status
+      - attempts
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - QUEUED
+          - DISPATCHED
+          - ACKED
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - EXPIRED
+          - CANCELLED
+          - DUPLICATE
+          - EN_PROCESO
+        attempts:
+          type: integer
+          minimum: 0
+        lockedAt:
+          type: string
+          format: date-time
+    CommandResultRecord:
+      type: object
+      required:
+      - deviceId
+      - status
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - SUCCEEDED
+          - FAILED
+          - EXPIRED
+          - CANCELLED
+        exitCode:
+          type: integer
+        outputText:
+          type: string
+        errorText:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    CommandList:
+      type: object
+      required:
+      - commands
+      properties:
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/Command'
+    CommandAuditList:
+      type: object
+      required:
+      - events
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommandAuditEvent'
+    CommandAuditEvent:
+      type: object
+      required:
+      - id
+      - actorType
+      - action
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorType:
+          type: string
+          enum:
+          - user
+          - device
+          - system
+          - admin
+        actorId:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
     CommandResult:
       type: object
       required:
@@ -1905,6 +2427,59 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Device'
+        total:
+          type: integer
+          minimum: 0
+          description: Total de dispositivos visibles tras aplicar filtros (antes de paginar).
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+    RotateDeviceTokenRequest:
+      type: object
+      properties:
+        ttlSeconds:
+          type: integer
+          minimum: 300
+          maximum: 31536000
+          description: Vigencia opcional del token nuevo en segundos; si se omite no expira.
+    DeviceTokenRotation:
+      type: object
+      required:
+      - deviceId
+      - tokenId
+      - token
+      - createdAt
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        tokenId:
+          type: string
+          format: uuid
+        token:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    DeviceTokenRevocation:
+      type: object
+      required:
+      - deviceId
+      - revokedCount
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        revokedCount:
+          type: integer
+          minimum: 0
     CreateDeviceRequest:
       type: object
       required:

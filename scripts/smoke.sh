@@ -132,7 +132,7 @@ expect_jq "SMK unknown project code" '.error.code' "not_found"
 
 status="$(request GET /v1/devices "${TOKEN}")"
 expect_status "SMK list devices 200" "${status}" "200"
-expect_jq "SMK list devices tenant A" '(.devices | length == 1) and (.devices[0].id == "dddddddd-1111-4111-8111-111111111111")' "true"
+expect_jq "SMK list devices tenant A" '([.devices[].id] | index("dddddddd-1111-4111-8111-111111111111") != null) and (.devices | all(.clientId == "11111111-1111-4111-8111-111111111111"))' "true"
 
 status="$(request POST /v1/auth/logout "${TOKEN}")"
 expect_status "SMK logout 204" "${status}" "204"

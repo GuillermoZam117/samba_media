@@ -290,6 +290,23 @@ CREATE TABLE command_locks (
   PRIMARY KEY (command_id, device_id)
 );
 
+-- Capturas PNG subidas por el agente (S1 / US-008 + US-009). Contenido limitado a
+-- 25 MiB, hash SHA-256 verificado y asociación opcional a un comando screenshot.
+CREATE TABLE screenshots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  device_id uuid NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  command_id uuid REFERENCES commands(id) ON DELETE SET NULL,
+  sha256 text NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
+  bytes bigint NOT NULL CHECK (bytes > 0 AND bytes <= 26214400),
+  content bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT screenshots_content_size CHECK (octet_length(content) = bytes)
+);
+CREATE INDEX idx_screenshots_tenant_created ON screenshots(tenant_id, created_at DESC);
+CREATE INDEX idx_screenshots_device ON screenshots(device_id);
+CREATE INDEX idx_screenshots_command ON screenshots(command_id);
+
 CREATE TABLE audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid REFERENCES clients(id) ON DELETE CASCADE,
@@ -413,3 +430,6 @@ CREATE INDEX idx_agent_update_targets_device ON agent_update_targets(device_id);
 --     el servidor no despacha comandos no soportados. safe_mode/boot_count cubren boot loop.
 -- 11) enrollment_codes: codigo aleatorio one-time, hash en DB, attempts/max_attempts y rate limit;
 --     device_tokens.last_used_at permite rotacion/revocacion auditada.
+-- 12) screenshots: PNG del agente (<=25 MiB) con sha256/bytes verificados, RLS por tenant_id;
+--     POST /v1/screenshots (deviceBearer) y GET /v1/screenshots/{id} (commands:read).
+--     La función authz_lookup_resource_tenant incluye 'screenshot' para 403 vs 404.

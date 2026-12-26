@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/sambamedia/samba-media/internal/auth"
+	"github.com/sambamedia/samba-media/internal/commands"
 	"github.com/sambamedia/samba-media/internal/config"
 	"github.com/sambamedia/samba-media/internal/httpapi"
 	"github.com/sambamedia/samba-media/internal/store"
@@ -56,13 +57,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	commandSigner := commands.DevSigner()
+	if strings.TrimSpace(cfg.CommandSigningKey) != "" {
+		commandSigner, err = commands.NewSignerFromEncoded(cfg.CommandKeyID, cfg.CommandSigningKey)
+		if err != nil {
+			return err
+		}
+	}
+
+	go runDeviceSweeper(ctx, st, cfg, logger)
 
 	srv := httpapi.New(httpapi.Options{
-		Config:  cfg,
-		Store:   st,
-		Tokens:  tokens,
-		Logger:  logger,
-		Version: version,
+		Config:        cfg,
+		Store:         st,
+		Tokens:        tokens,
+		Logger:        logger,
+		Version:       version,
+		CommandSigner: commandSigner,
 	})
 
 	httpServer := &http.Server{

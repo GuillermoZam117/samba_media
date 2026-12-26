@@ -12,7 +12,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/sambamedia/samba-media/admin"
 	"github.com/sambamedia/samba-media/internal/auth"
+	"github.com/sambamedia/samba-media/internal/commands"
 	"github.com/sambamedia/samba-media/internal/config"
 	"github.com/sambamedia/samba-media/internal/store"
 	"github.com/sambamedia/samba-media/internal/tenant"
@@ -27,16 +29,22 @@ type Server struct {
 	version      string
 	loginLimiter *rateLimiter
 	authLimiter  *rateLimiter
-	now          func() time.Time
+	// Public and authenticated enrollment endpoints are fixed-window limited
+	// in-memory per API instance to curb code brute force and issuance abuse.
+	enrollmentLimiter   *rateLimiter
+	deviceEnrollLimiter *rateLimiter
+	commandSigner       *commands.Signer
+	now                 func() time.Time
 }
 
 // Options are dependencies for New.
 type Options struct {
-	Config  *config.Config
-	Store   *store.Store
-	Tokens  *auth.TokenManager
-	Logger  *slog.Logger
-	Version string
+	Config        *config.Config
+	Store         *store.Store
+	Tokens        *auth.TokenManager
+	Logger        *slog.Logger
+	Version       string
+	CommandSigner *commands.Signer
 }
 
 // New creates a Server.
@@ -49,15 +57,22 @@ func New(opts Options) *Server {
 	if version == "" {
 		version = "dev"
 	}
+	signer := opts.CommandSigner
+	if signer == nil {
+		signer = commands.DevSigner()
+	}
 	return &Server{
-		cfg:          opts.Config,
-		store:        opts.Store,
-		tokens:       opts.Tokens,
-		logger:       logger,
-		version:      version,
-		loginLimiter: newRateLimiter(opts.Config.LoginRateLimit, opts.Config.LoginRateWindow),
-		authLimiter:  newRateLimiter(opts.Config.LoginRateLimit*3, opts.Config.LoginRateWindow),
-		now:          time.Now,
+		cfg:                 opts.Config,
+		store:               opts.Store,
+		tokens:              opts.Tokens,
+		logger:              logger,
+		version:             version,
+		loginLimiter:        newRateLimiter(opts.Config.LoginRateLimit, opts.Config.LoginRateWindow),
+		authLimiter:         newRateLimiter(opts.Config.LoginRateLimit*3, opts.Config.LoginRateWindow),
+		enrollmentLimiter:   newRateLimiter(60, time.Minute),
+		deviceEnrollLimiter: newRateLimiter(120, time.Minute),
+		commandSigner:       signer,
+		now:                 time.Now,
 	}
 }
 
@@ -78,6 +93,11 @@ func (s *Server) Handler() http.Handler {
 
 	r.Get("/healthz", s.handleHealth)
 	r.Get("/readyz", s.handleReady)
+
+	r.Get("/admin", func(w http.ResponseWriter, req *http.Request) {
+		http.Redirect(w, req, "/admin/", http.StatusMovedPermanently)
+	})
+	r.Handle("/admin/*", http.StripPrefix("/admin", admin.Handler()))
 
 	r.Route("/v1", func(v1 chi.Router) {
 		v1.Post("/auth/login", s.handleLogin)
@@ -104,18 +124,31 @@ func (s *Server) Handler() http.Handler {
 			authed.Get("/devices", s.handleListDevices)
 			authed.Post("/devices", s.handleCreateDevice)
 			authed.Get("/devices/{deviceId}", s.handleGetDevice)
+			authed.Post("/devices/{deviceId}/tokens/rotate", s.handleRotateDeviceToken)
+			authed.Post("/devices/{deviceId}/tokens/revoke", s.handleRevokeDeviceTokens)
 
 			authed.Get("/users", s.handleListUsers)
 			authed.Post("/users", s.handleCreateUser)
 			authed.Post("/users/{userId}/memberships", s.handleCreateMembership)
 
 			authed.Post("/enrollments", s.handleCreateEnrollment)
+
+			authed.Post("/commands", s.handleCreateCommand)
+			authed.Get("/commands", s.handleListCommands)
+			authed.Get("/commands/{commandId}", s.handleGetCommand)
+			authed.Get("/commands/{commandId}/audit", s.handleCommandAudit)
+			authed.Post("/commands/{commandId}/cancel", s.handleCancelCommand)
+
+			authed.Get("/screenshots/{screenshotId}", s.handleGetScreenshot)
 		})
 
 		v1.Post("/device/enroll", s.handleDeviceEnroll)
 		v1.Group(func(dev chi.Router) {
 			dev.Use(s.deviceAuthMiddleware)
 			dev.Post("/device/heartbeat", s.handleDeviceHeartbeat)
+			dev.Post("/commands/{commandId}/ack", s.handleCommandAck)
+			dev.Post("/commands/{commandId}/result", s.handleCommandResult)
+			dev.Post("/screenshots", s.handleUploadScreenshot)
 		})
 	})
 

@@ -13,7 +13,7 @@ APP_DB_PASSWORD ?= samba_app_dev_password
 ADMIN_DSN ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@127.0.0.1:$(POSTGRES_DEV_PORT)/$(POSTGRES_DB)?sslmode=disable
 APP_DSN ?= postgres://samba_app:$(APP_DB_PASSWORD)@127.0.0.1:$(POSTGRES_DEV_PORT)/$(POSTGRES_DB)?sslmode=disable
 
-.PHONY: help bootstrap migrate migrate-status seed api build test test-integration test-cover lint openapi generate smoke validate clean
+.PHONY: help bootstrap migrate migrate-status seed api build test test-integration test-cover lint openapi generate smoke validate vuln clean
 
 help: ## Muestra esta ayuda
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -39,6 +39,7 @@ build: ## Compila binarios en bin/
 	go build -trimpath -o bin/migrate ./cmd/migrate
 	go build -trimpath -o bin/seed ./cmd/seed
 	go build -trimpath -o bin/openapi-check ./cmd/openapi-check
+	go build -trimpath -o bin/samba-agent ./agent/cmd/samba-agent
 
 test: ## Ejecuta tests unitarios (sin base de datos)
 	go test -count=1 ./...
@@ -50,6 +51,9 @@ test-cover: ## Ejecuta todos los tests con perfil de cobertura en /tmp/opencode/
 	mkdir -p /tmp/opencode
 	go test -tags=integration -p 1 -count=1 -coverprofile=/tmp/opencode/cover.out ./...
 	go tool cover -func=/tmp/opencode/cover.out | tail -1
+
+vuln: ## Escanea vulnerabilidades conocidas en dependencias (govulncheck)
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 lint: ## Verifica gofmt y go vet (incluye build tag integration)
 	@UNFORMATTED="$$(find . -path ./references -prune -o -name '*.go' -print0 | xargs -0 gofmt -l)"; \

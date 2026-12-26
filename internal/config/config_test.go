@@ -41,6 +41,25 @@ func TestLoadFromDefaults(t *testing.T) {
 	if cfg.LoginRateLimit != DefaultLoginRateLimit {
 		t.Errorf("LoginRateLimit = %d, want %d", cfg.LoginRateLimit, DefaultLoginRateLimit)
 	}
+	if cfg.DeviceStaleAfter != DefaultDeviceStaleAfter || cfg.DeviceOfflineAfter != DefaultDeviceOfflineAfter ||
+		cfg.DeviceHysteresis != DefaultDeviceHysteresis || cfg.DeviceSweepInterval != DefaultDeviceSweepInterval {
+		t.Errorf("device liveness defaults = %v/%v/%v/%v", cfg.DeviceStaleAfter, cfg.DeviceOfflineAfter, cfg.DeviceHysteresis, cfg.DeviceSweepInterval)
+	}
+	if cfg.CommandKeyID != "dev-1" || cfg.CommandSigningKey != "" {
+		t.Errorf("command signing defaults = %q/%q", cfg.CommandKeyID, cfg.CommandSigningKey)
+	}
+}
+
+func TestLoadFromProductionRequiresCommandSigningKey(t *testing.T) {
+	env := baseEnv()
+	env["APP_ENV"] = "production"
+	if _, err := LoadFrom(mapLookup(env)); err == nil || !strings.Contains(err.Error(), "COMMAND_SIGNING_KEY") {
+		t.Fatalf("production without COMMAND_SIGNING_KEY error = %v", err)
+	}
+	env["COMMAND_SIGNING_KEY"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	if _, err := LoadFrom(mapLookup(env)); err != nil {
+		t.Fatalf("production with signing key: %v", err)
+	}
 }
 
 func TestLoadFromRejectsMissingDatabaseURL(t *testing.T) {
@@ -81,6 +100,22 @@ func TestLoadFromRejectsInvalidRequireAdminMFA(t *testing.T) {
 	env["REQUIRE_ADMIN_MFA"] = "maybe"
 	if _, err := LoadFrom(mapLookup(env)); err == nil {
 		t.Fatal("expected bool parse error")
+	}
+}
+
+func TestLoadFromRejectsInvalidLivenessThresholds(t *testing.T) {
+	env := baseEnv()
+	env["DEVICE_STALE_AFTER"] = "10m"
+	env["DEVICE_OFFLINE_AFTER"] = "5m"
+	if _, err := LoadFrom(mapLookup(env)); err == nil {
+		t.Fatal("expected offline <= stale validation error")
+	}
+	env = baseEnv()
+	env["DEVICE_HYSTERESIS"] = "10m"
+	env["DEVICE_STALE_AFTER"] = "2m"
+	env["DEVICE_OFFLINE_AFTER"] = "3m"
+	if _, err := LoadFrom(mapLookup(env)); err == nil {
+		t.Fatal("expected hysteresis >= offline-stale validation error")
 	}
 }
 

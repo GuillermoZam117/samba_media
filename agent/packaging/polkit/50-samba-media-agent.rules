@@ -1,0 +1,12 @@
+// Permitir al usuario del agente Samba Media solicitar reboot no interactivo
+// vía systemctl/login1 (comando allowlisted reboot, US-008).
+polkit.addRule(function(action, subject) {
+  if (
+    subject.user == "samba-agent" &&
+    (action.id == "org.freedesktop.login1.reboot" ||
+     action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
+     action.id == "org.freedesktop.login1.reboot-ignore-inhibit")
+  ) {
+    return polkit.Result.YES;
+  }
+});

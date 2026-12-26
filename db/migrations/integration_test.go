@@ -33,15 +33,15 @@ func TestIntegrationMigrationsFreshPartialAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestVersion: %v", err)
 	}
-	if latest != 2 {
-		t.Fatalf("LatestVersion = %d, want 2", latest)
+	if latest != 5 {
+		t.Fatalf("LatestVersion = %d, want 5", latest)
 	}
 	all, err := migrations.List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(all) != 2 || all[0].Version != 1 || all[1].Version != 2 {
-		t.Fatalf("List = %+v, want versions 1,2", all)
+	if len(all) != 5 || all[0].Version != 1 || all[1].Version != 2 || all[2].Version != 3 || all[3].Version != 4 || all[4].Version != 5 {
+		t.Fatalf("List = %+v, want versions 1,2,3,4,5", all)
 	}
 	for _, m := range all {
 		if len(m.Checksum) != 64 {
@@ -96,12 +96,12 @@ func TestIntegrationMigrationsFreshPartialAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate(latest): %v", err)
 	}
-	if applied != 2 {
-		t.Fatalf("Migrate(latest) = %d, want 2", applied)
+	if applied != 5 {
+		t.Fatalf("Migrate(latest) = %d, want 5 (current version after 1->latest)", applied)
 	}
 	version, err = migrations.CurrentVersion(ctx, db.AdminDSN)
-	if err != nil || version != 2 {
-		t.Fatalf("CurrentVersion = %d, %v; want 2", version, err)
+	if err != nil || version != 5 {
+		t.Fatalf("CurrentVersion = %d, %v; want 5", version, err)
 	}
 	if err := conn.QueryRow(ctx, `SELECT to_regprocedure('public.app_current_client_id()') IS NOT NULL`).Scan(&fnExists); err != nil || !fnExists {
 		t.Fatalf("app_current_client_id() exists = %v, err = %v; want true", fnExists, err)
@@ -112,8 +112,8 @@ func TestIntegrationMigrationsFreshPartialAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate (idempotent): %v", err)
 	}
-	if applied != 2 {
-		t.Fatalf("Migrate (idempotent) = %d, want 2", applied)
+	if applied != 5 {
+		t.Fatalf("Migrate (idempotent) = %d, want 5", applied)
 	}
 
 	// Target newer than latest is rejected.
